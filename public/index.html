@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shiftlog · Incident handoff</title>
+<link rel="stylesheet" href="/style.css">
+<script type="module" src="/app.js"></script>
+<header><strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#fd6337"/><path stroke="white" fill="none" stroke-width="2.5" d="M4 17h6l4-9 4 16 4-9h6"/></svg> Shiftlog</strong><span id="mode">Connecting…</span></header>
+<main>
+<div class="row"><h1>Incident handoff</h1><button id="clear" disabled>Clear incident</button></div>
+<div class="grid">
+<section>
+<h2>Incident chat <small id="count"></small></h2>
+<div id="log" role="log"></div>
+<form>
+<textarea aria-label="Incident update" placeholder="What changed? Include time, scope and impact…" maxlength="600" required></textarea>
+<div class="row"><small>Demo · Use synthetic data only</small><button id="send" disabled>Send ↑</button></div>
+</form>
+<p role="alert"></p>
+</section>
+<aside>
+<div class="row"><h2>Shift brief</h2><button id="copy" disabled>Copy brief</button></div>
+<div id="brief" aria-live="polite"></div>
+<footer>Check the cited reports before sharing. Analysis uses the latest 12 updates.</footer>
+</aside>
+</div>
+</main>
+</html>

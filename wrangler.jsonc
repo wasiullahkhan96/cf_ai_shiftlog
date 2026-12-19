@@ -1,0 +1,14 @@
+{
+  "name": "cf-ai-shiftlog",
+  "main": "src/index.js",
+  "compatibility_date": "2025-11-01",
+  "assets": { "directory": "./public" },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "Incident" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Incident"] }],
+  "ratelimits": [
+    { "name": "UPDATES", "namespace_id": "8126", "simple": { "limit": 6, "period": 60 } }
+  ],
+  "ai": { "binding": "AI", "remote": true }
+}
