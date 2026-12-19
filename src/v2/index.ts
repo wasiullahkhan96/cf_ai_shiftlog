@@ -1,14 +1,14 @@
 import { getAgentByName } from 'agents'
 import legacy from '../index.js'
 import { creation, change, lifetime } from './domain'
-import { keySchema, measurement } from './evidence'
+import { baselineQuery, keySchema, measurement } from './evidence'
 import type { Env } from './storage'
 
 export { Incident } from '../index.js'
 export { Budget, ManualRoom } from './storage'
 
 const root = '/api/v2/rooms'
-const roomPath = /^\/api\/v2\/rooms\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})(\/severity|\/observations)?$/
+const roomPath = /^\/api\/v2\/rooms\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})(\/severity|\/observations|\/baselines\/query)?(?:\/([a-f0-9-]{36}))?$/
 const cookieName = (id: string) => '__Host-shiftlog-' + id
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
 async function digest(value: string) {
@@ -24,9 +24,12 @@ async function handle(request: Request, env: Env, url: URL) {
   const match = roomPath.exec(url.pathname)
   const creating = url.pathname === root
   if ((!creating && !match) || url.search || request.headers.has('Upgrade')) return denied()
-  const evidence = match?.[2] === '/observations'
+  const detail = match?.[3]
+  if (detail && (match?.[2] !== '/observations' || !keySchema.safeParse(detail).success)) return denied()
+  const lookup = match?.[2] === '/baselines/query'
+  const evidence = match?.[2] === '/observations' && !detail
   const method = evidence ? (request.method === 'POST' ? 'POST' : 'GET')
-    : creating ? 'POST' : match?.[2] ? 'PATCH' : 'GET'
+    : creating || lookup ? 'POST' : match?.[2] === '/severity' ? 'PATCH' : 'GET'
   if (request.method !== method) return reply({ error: 'Unsupported method' }, 405, { Allow: evidence ? 'GET, POST' : method })
 
   let body: unknown
@@ -67,9 +70,15 @@ async function handle(request: Request, env: Env, url: URL) {
   if (update && !update.success) return reply({ error: 'Invalid severity' }, 400)
   const agent = await getAgentByName(env.MANUAL_ROOMS, id)
   const credential = await digest(token)
-  if (evidence) {
+  if (lookup) {
+    const query = baselineQuery.safeParse(body)
+    if (!query.success || query.data.at > Date.now()) return reply({ error: 'Invalid baseline query' }, 400)
+    const result = await agent.baselines(credential, query.data)
+    return result ? reply(result) : denied()
+  }
+  if (evidence || detail) {
     if (method === 'GET') {
-      const history = await agent.history(credential)
+      const history = await agent.history(credential, detail)
       return history ? reply(history) : denied()
     }
     const key = keySchema.safeParse(request.headers.get('Idempotency-Key'))
@@ -80,7 +89,7 @@ async function handle(request: Request, env: Env, url: URL) {
     if (!ip) return reply({ error: 'Submission unavailable' }, 503)
     const result = await agent.record(credential, await digest(ip), key.data.toLowerCase(), input.data)
     if (result.status === 404) return denied()
-    if (result.status === 409) return reply({ error: 'Key already used for different content' }, 409)
+    if (result.status === 409) return reply({ error: 'Key conflict or correction target is no longer valid' }, 409)
     if (result.status === 429) return reply({ error: 'Observation limit reached' }, 429, { 'Retry-After': String(result.wait) })
     if (result.status === 507) return reply({ error: 'Room capacity reached' }, 507)
     if (!result.row) return reply({ error: 'Submission unavailable' }, 503)
