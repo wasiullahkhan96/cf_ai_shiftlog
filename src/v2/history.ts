@@ -13,7 +13,7 @@ export function historyOf(rows: Observation[]) {
   const baselines = active.filter(row => row.type === 'baseline')
 
   function conflicts(row: Observation, at: number) {
-    if (successor.has(row.id)) return []
+    if (row.type === 'event' || successor.has(row.id)) return []
     const peers = row.type === 'baseline' ? baselines : metrics
     return peers.filter(other => other.service === row.service && other.region === row.region &&
       other.metric === row.metric && other.unit === row.unit && other.value !== row.value &&
@@ -24,7 +24,8 @@ export function historyOf(rows: Observation[]) {
   function describe(row: Observation, at: number) {
     const supersededBy = successor.get(row.id) ?? null
     const disputed = conflicts(row, at)
-    const stale = row.type === 'baseline' ? !covers(row, at) : freshness(row.observedAt, at) === 'stale'
+    const stale = row.type === 'event' ? false : row.type === 'baseline' ? !covers(row, at)
+      : row.source === 'simulator' ? at - row.observedAt >= 45000 : freshness(row.observedAt, at) === 'stale'
     const status = supersededBy ? 'superseded' : disputed.length ? 'conflicting' : stale ? 'stale' : 'current'
     return { status, stale, supersededBy, conflicts: disputed }
   }
