@@ -1,13 +1,14 @@
 import { getAgentByName } from 'agents'
 import legacy from '../index.js'
 import { creation, change, lifetime } from './domain'
+import { keySchema, measurement } from './evidence'
 import type { Env } from './storage'
 
 export { Incident } from '../index.js'
 export { Budget, ManualRoom } from './storage'
 
 const root = '/api/v2/rooms'
-const roomPath = /^\/api\/v2\/rooms\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})(\/severity)?$/
+const roomPath = /^\/api\/v2\/rooms\/([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})(\/severity|\/observations)?$/
 const cookieName = (id: string) => '__Host-shiftlog-' + id
 const hex = (bytes: Uint8Array) => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
 async function digest(value: string) {
@@ -23,8 +24,10 @@ async function handle(request: Request, env: Env, url: URL) {
   const match = roomPath.exec(url.pathname)
   const creating = url.pathname === root
   if ((!creating && !match) || url.search || request.headers.has('Upgrade')) return denied()
-  const method = creating ? 'POST' : match?.[2] ? 'PATCH' : 'GET'
-  if (request.method !== method) return reply({ error: 'Unsupported method' }, 405, { Allow: method })
+  const evidence = match?.[2] === '/observations'
+  const method = evidence ? (request.method === 'POST' ? 'POST' : 'GET')
+    : creating ? 'POST' : match?.[2] ? 'PATCH' : 'GET'
+  if (request.method !== method) return reply({ error: 'Unsupported method' }, 405, { Allow: evidence ? 'GET, POST' : method })
 
   let body: unknown
   if (method !== 'GET') {
@@ -63,7 +66,27 @@ async function handle(request: Request, env: Env, url: URL) {
   const update = method === 'PATCH' ? change.safeParse(body) : undefined
   if (update && !update.success) return reply({ error: 'Invalid severity' }, 400)
   const agent = await getAgentByName(env.MANUAL_ROOMS, id)
-  const room = await agent.access(await digest(token), update?.data.severity)
+  const credential = await digest(token)
+  if (evidence) {
+    if (method === 'GET') {
+      const history = await agent.history(credential)
+      return history ? reply(history) : denied()
+    }
+    const key = keySchema.safeParse(request.headers.get('Idempotency-Key'))
+    const input = measurement.safeParse(body)
+    if (!key.success || !input.success || input.data.observedAt > Date.now())
+      return reply({ error: 'Check measurement, timestamp and request key. Remove any secrets.' }, 400)
+    const ip = request.headers.get('CF-Connecting-IP')
+    if (!ip) return reply({ error: 'Submission unavailable' }, 503)
+    const result = await agent.record(credential, await digest(ip), key.data.toLowerCase(), input.data)
+    if (result.status === 404) return denied()
+    if (result.status === 409) return reply({ error: 'Key already used for different content' }, 409)
+    if (result.status === 429) return reply({ error: 'Observation limit reached' }, 429, { 'Retry-After': String(result.wait) })
+    if (result.status === 507) return reply({ error: 'Room capacity reached' }, 507)
+    if (!result.row) return reply({ error: 'Submission unavailable' }, 503)
+    return reply(result.row, result.status)
+  }
+  const room = await agent.access(credential, update?.data.severity)
   return room ? reply(room) : denied()
 }
 
