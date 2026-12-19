@@ -1,0 +1,573 @@
+<!doctype html>
+<!-- V01 · Disposable Shiftlog prototype. Does the operations console, brief or event stream make handover fastest? ?variant=A|B|C. No real data, API or storage. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shiftlog · Incident room · V01 prototype</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0e1014;--panel:#16191e;--sub:#1d2128;--line:#2c3038;--ink:#f3f4f6;--mid:#c1c7d0;--muted:#989fab;--accent:#ff9657;--danger:#ff766e;--ok:#53d9af;--warn:#f3bc61;--blue:#8eb7ff;--violet:#b8a0fc;--button:#ff8b49;--shadow:#0005}
+:root.light{color-scheme:light;--bg:#f4f5f7;--panel:#fff;--sub:#f1f3f6;--line:#dfe3e9;--ink:#161b25;--mid:#354050;--muted:#5e6977;--accent:#aa440b;--danger:#bd3431;--ok:#087659;--warn:#885500;--blue:#235eae;--violet:#7451b5;--shadow:#34456726}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,textarea,select{font:inherit;color:inherit}button,a{touch-action:manipulation}button{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:var(--sub);padding:8px 13px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:550;line-height:1.35;transition:.15s;white-space:nowrap;min-height:34px}
+button:hover{filter:brightness(1.13);border-color:var(--muted)}button:active{transform:translateY(1px)}button:disabled{opacity:.5;pointer-events:none}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+svg{display:block;flex-shrink:0}.icon{width:16px;height:16px}.plain,.ico,.brand,.link,.tab{border-color:transparent;background:none;padding:5px;color:var(--mid)}.ico{width:34px;height:34px}.ico:hover,.plain:hover,.tab:hover{background:var(--sub);border-color:transparent}.pri{background:var(--button);color:#241505;border-color:transparent;font-weight:650}.pri:hover{border-color:transparent;filter:brightness(1.05)}
+.row,header,nav,.head,.title,.meta,.statrow,.legend,.bubblehead,.actions{display:flex;align-items:center;gap:10px}.between,.head,header,.title{justify-content:space-between}.grow{flex:1;min-width:0}.wrap{flex-wrap:wrap}.muted,small{color:var(--muted)}small,.sm{font-size:12px}.mono,time,.label,.pill,.id,.count,.stamp{font-family:"SFMono-Regular",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums}.label,.stamp{font-size:11px;letter-spacing:1.1px;font-weight:600;text-transform:uppercase;color:var(--muted)}.good{color:var(--ok)}.red{color:var(--danger)}.orange,.link{color:var(--accent)}.link{font-weight:550;min-height:24px;padding:0}.link:hover{text-decoration:underline;border-color:transparent}.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:currentColor;flex-shrink:0}
+#frame{container:frame / inline-size;margin:auto;max-width:100%;min-height:100vh;background:var(--bg)}
+body.preview{background:repeating-linear-gradient(45deg,#282c32,#282c32 1px,#23262c 1px,#23262c 10px)}
+.preview #frame{width:390px;box-shadow:0 0 0 6px #050609,0 12px 45px #0005}
+header{height:62px;padding:0 2.4%;border-bottom:1px solid var(--line);background:var(--panel)}.brand{font-size:20px;letter-spacing:-.8px;font-weight:710;color:var(--ink);gap:9px;padding-left:0}.mark{width:28px;height:28px;color:var(--button)}
+.divider{height:20px;width:1px;background:var(--line);margin:0 6px}.crumb{color:var(--muted);font-size:13px}.crumb .icon{width:13px}
+.sim{border-color:color-mix(in srgb,var(--accent) 25%,transparent);color:var(--accent);background:color-mix(in srgb,var(--accent) 7%,transparent);min-height:30px;padding:6px 10px;font-size:12px}
+.avatar{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#463529;color:#ffba87;font-size:11px;font-weight:700;border:1px solid #845e42}.avatar.alt{background:#263953;color:#afcfff;border-color:#44628e}
+main{width:95.2%;max-width:1720px;margin:0 auto;padding:26px 0 95px}.meta{color:var(--muted);font-size:13px;gap:9px;margin-top:8px}.meta .icon{width:14px}.title{gap:14px;flex-wrap:wrap}.title h1,h1,h2,h3,p{margin:0}h1{font-size:clamp(23px,2.1cqw,35px);line-height:1.2;font-weight:650;letter-spacing:-.04em}h2{font-size:15px;letter-spacing:-.025em;font-weight:620}h3{font-size:14px;letter-spacing:-.01em}p{color:var(--mid);line-height:1.6;overflow-wrap:anywhere}
+.pill,.badge,.number{display:inline-flex;align-items:center;gap:6px;border-radius:6px;font-size:12px;line-height:1.6;padding:2px 8px;background:color-mix(in srgb,currentColor 10%,transparent);font-weight:550}.pill{font-size:11.5px}.badge{color:var(--warn)}.badge.good{color:var(--ok)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);margin:22px 0 18px;background:var(--panel);border-radius:12px;border:1px solid var(--line);padding:17px 0}.stat{padding:0 22px;min-width:0}.stat+.stat{border-left:1px solid var(--line)}.statrow{color:var(--mid);font-size:12.5px;gap:7px}.statrow svg{color:var(--muted);width:15px}.statval{display:flex;align-items:center;gap:12px;margin-top:6px}.statval strong{font-size:clamp(22px,1.9cqw,30px);letter-spacing:-.045em;line-height:1.15;font-weight:600;font-variant-numeric:tabular-nums}.statval small{font-size:12px}.statval .spark{margin-left:auto;width:30%;max-width:86px}
+.grid{display:grid;grid-template-columns:minmax(245px,24fr) minmax(390px,46fr) minmax(295px,30fr);gap:16px;align-items:start}
+.panel{border:1px solid var(--line);background:var(--panel);border-radius:13px;min-width:0;overflow:hidden}.stack{display:grid;gap:16px;min-width:0}.head{min-height:55px;padding:10px 18px;border-bottom:1px solid var(--line)}.head .row{gap:9px}.head .row>.icon{color:var(--muted);width:17px;height:17px}.head .ico{min-height:28px;height:28px;width:29px}
+.pad{padding:18px}.tiny{font-size:12px;padding:5px 9px;min-height:28px}.tiny .icon{width:14px;height:14px}.filters{display:flex;gap:6px;flex-wrap:wrap;padding:12px 15px 0}.selected{color:var(--ink);background:var(--line);border-color:var(--muted)}.events{padding:6px 16px 14px;max-height:660px;overflow:auto;scrollbar-width:thin}.event{width:100%;justify-content:start;padding:14px 0;background:none;text-align:left;gap:12px;align-items:flex-start;border:0;position:relative;white-space:normal}.event:hover{background:var(--sub);box-shadow:0 0 0 7px var(--sub)}.event:not(:last-child):before{content:"";position:absolute;left:15px;top:44px;height:calc(100% - 28px);width:1px;background:var(--line)}.chip{display:inline-grid;place-items:center;color:var(--c,var(--accent));background:color-mix(in srgb,currentColor 10%,var(--panel));border-radius:9px;width:31px;height:31px;flex-shrink:0}.event b{font-size:13px;line-height:1.45;font-weight:580;display:block;overflow-wrap:anywhere}.event span.txt{display:block;color:var(--muted);font-size:12.5px;font-weight:400;line-height:1.5;margin:4px 0;overflow-wrap:anywhere}.event time{color:var(--muted);font-size:11px;font-weight:400}.event .chev{margin-top:5px;opacity:.5}.event .chev svg{width:13px}.event .chev{opacity:0}.event:hover .chev{opacity:1}
+.panel .foot{border-top:1px solid var(--line);padding:12px 17px;font-size:12px;color:var(--muted)}.plot{padding:14px 18px 0}.chart{width:100%;height:auto;max-height:270px;overflow:visible}.chart text{font:11px Menlo,monospace;fill:var(--muted)}.chart [role=button]{cursor:pointer}.chart [role=button]:hover circle{stroke-width:6}.legend{gap:18px;margin:0 0 10px;font-size:12px;color:var(--mid)}.legend span{display:flex;align-items:center;gap:6px}.legend i{width:14px;height:3px;background:var(--c);border-radius:3px}.region{display:grid;grid-template-columns:1.6fr .9fr .9fr 1.1fr;font-size:12px;gap:6px;text-align:right;padding:8px 0;align-items:center;border-top:1px solid var(--line);width:100%;border-radius:0;background:none;border-width:1px 0 0;font-weight:450}.region:hover{border-color:var(--line);color:var(--accent)}.region span:first-child{text-align:left;display:flex;align-items:center;gap:8px}.region span:last-child{text-align:right}.regions{padding:8px 18px 12px}.region.labels{border:0;color:var(--muted);font-size:11.5px}.regions .dot{width:7px;height:7px}.assessment .head{border:0;padding-bottom:0;min-height:45px}.assessment .pad{padding-top:12px;font-size:13.5px}.hint{border-radius:8px;padding:12px 14px;background:var(--sub);margin-top:14px}.hint .label{margin-bottom:5px;color:var(--accent)}.bot{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}.bot .chip{width:27px;height:27px;border-radius:7px}.assistant{display:flex;flex-direction:column;min-height:595px}.messages{flex:1;padding:18px;max-height:510px;overflow:auto;scrollbar-width:thin}.messages p{font-size:13.5px;line-height:1.65;margin-top:10px}.messages .label{margin-top:17px;display:block;font-size:10px}.cite{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);font:11px Menlo,monospace;min-height:20px;padding:2px 5px;border:0;border-radius:4px;vertical-align:1px;margin-left:3px}.question{padding:10px 13px;margin:17px 0 14px 15%;background:var(--sub);border-radius:12px 12px 2px 12px;overflow-wrap:anywhere;font-size:13px}.suggest{padding:0 16px 12px;display:grid;gap:7px}.suggest button{justify-content:space-between;background:none;color:var(--mid);text-align:left;white-space:normal;font-size:12.5px;font-weight:450}.suggest button:hover{color:var(--accent)}.composer{border-top:1px solid var(--line);padding:10px 14px 14px}.tabs{display:flex;gap:12px;margin-bottom:9px}.tab{font-size:12px;min-height:27px;border-radius:0;color:var(--muted);padding:5px 0}.tab.active{color:var(--accent);border-bottom-color:currentColor}.field{width:100%;border-radius:8px;background:var(--bg);border:1px solid var(--line);padding:11px;font-size:14px}.compose{position:relative}.compose textarea{resize:vertical;min-height:86px;display:block;padding-right:42px;font-size:13px}.compose button{position:absolute;right:9px;bottom:9px;padding:6px;min-height:29px}.tabs .tab{gap:5px}.tabs svg{width:14px}
+
+.toolbar{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:6;background:#f4f3ef;color:#21252c;display:flex;align-items:center;gap:3px;padding:5px 8px;box-shadow:0 6px 25px #0004,0 0 0 1px #9995;border-radius:26px;font-size:12px;white-space:nowrap}.toolbar button{color:inherit;background:none;border:0;min-height:31px;height:31px;font-size:12px}.toolbar button:hover,.toolbar .on{background:#e2e0da}.toolbar b{min-width:100px;text-align:center}.toolbar .divider{background:#ccc}.toolbar .sim{color:#7b350e;background:#ffddc6;border-radius:20px}
+dialog{background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:16px;width:min(510px,94vw);max-height:88dvh;overflow:auto;padding:0;box-shadow:0 16px 70px #0006}dialog::backdrop{background:#05070aaa;backdrop-filter:blur(3px)}dialog .head{position:sticky;top:0;background:var(--panel);z-index:2}dialog .pad{padding:21px;display:grid;gap:15px}dialog h2{font-size:18px}dialog .hint{margin:0}dialog p{font-size:14px}.options{display:grid;gap:8px}.options button{justify-content:flex-start;min-height:43px;white-space:normal;text-align:left}dialog .actions{flex-wrap:wrap;justify-content:flex-end}.pair{display:flex;justify-content:space-between;gap:14px;border-bottom:1px solid var(--line);padding:10px 0;font-size:13px}.pair span{color:var(--muted)}.pair b{text-align:right;font-weight:550;overflow-wrap:anywhere}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:0;font:13px/1.6 Menlo,monospace}.banner{padding:12px 16px;background:var(--sub);border:1px solid var(--line);border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 18px;font-size:13px}.banner strong{color:var(--accent)}
+.toast{position:fixed;bottom:74px;max-width:90vw;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);z-index:10;box-shadow:0 4px 14px #0003;border-radius:9px;font-size:13px;padding:10px 16px}
+.empty{text-align:center;padding:44px 20px;display:grid;gap:15px;justify-items:center}.empty .icon{width:26px;height:26px;color:var(--accent)}
+.workspace{max-width:880px;margin:6vh auto}.workspace h1{font-size:clamp(28px,4cqw,42px);margin:10px 0}.choices{display:grid;grid-template-columns:1fr 1fr;gap:17px;margin:30px 0}.choices .panel{padding:26px}.choices h2{font-size:21px;margin:14px 0 5px}.choices p{margin-bottom:20px}.choices .chip{width:42px;height:42px}.choices .icon{width:20px;height:20px}.recent{width:100%;margin-top:9px;justify-content:space-between;padding:18px;white-space:normal;text-align:left}
+.B .grid{grid-template-columns:1.55fr 1fr}.B .assessment{border-top:3px solid var(--accent)}.B .assessment .pad>p{font-size:clamp(19px,2.1cqw,32px);line-height:1.35;letter-spacing:-.03em;color:var(--ink)}.B .assessment .pad{padding:22px}.B .assistant{min-height:auto}.C .grid{grid-template-columns:1fr 1.65fr}.C .event{padding:18px 0}.C .events{max-height:none}.C .event b{font-size:16px}.C .event span.txt{font-size:14px}.C .event time{font-size:13px}.C .assistant{min-height:auto}.C .stats{background:none;border:0;padding:0}.C .stat:first-child{padding-left:0}.C .feed .head{background:var(--sub)}.mobile,.mnav{display:none}.limited{max-width:1050px;margin:auto}.title h1{overflow-wrap:anywhere}.subline{margin:15px 0;color:var(--muted);font-size:12px}.subline svg{width:13px}.number{font-size:10px;color:var(--muted)}.no-wrap{white-space:nowrap}
+@container frame (max-width:1150px){
+.grid{gap:12px;grid-template-columns:minmax(210px,24fr) minmax(350px,44fr) minmax(270px,32fr)}.head{padding:9px 13px}.events,.pad,.messages{padding-left:13px;padding-right:13px}.stat{padding:0 16px}.event{gap:9px}.chev,.spark,.hideMid{display:none}.meta{font-size:12px}.actions{gap:6px}.title{gap:12px}.legend{gap:12px}.statval{gap:8px}}
+@container frame (max-width:930px){
+.desktop, .grid.desktop, .title .desktop{display:none}.mobile{display:block}.mnav{display:flex;border-bottom:1px solid var(--line);gap:20px;margin-bottom:14px;position:sticky;top:0;background:var(--bg);z-index:2}.mnav button{font-size:13px;flex:1;padding:10px 0}.mnav button.active{border-bottom-width:2px}.assistant{min-height:0}.events,.messages{max-height:none}.mobile .stack{gap:12px}.stat{padding:0 12px}.statval{flex-wrap:wrap}.statval small{font-size:11px}.title h1{font-size:25px}main{width:94%;padding-top:18px}header{padding:0 3%}.meta{flex-wrap:wrap}.B .assessment .pad>p{font-size:19px}.banner{flex-wrap:wrap}.mnav .icon{width:14px}.mobile .head{min-height:48px}}
+@container frame (max-width:620px){
+header{height:55px}header .row,.actions{gap:4px}.brand{font-size:18px}.mark{width:24px}.narrowHide,.statval small.narrowHide{display:none}.stats{grid-template-columns:1fr 1fr;margin:15px 0 8px;padding:0}.stat{padding:12px 14px}.stat:nth-child(3){border-left:0}.stat:nth-child(n+3){border-top:1px solid var(--line)}.statval{margin-top:4px}.statval strong{font-size:22px}.statrow{font-size:12px}.statrow .icon{width:13px}.statval small{font-size:10px}.statval{gap:5px}.title h1{font-size:23px;width:100%;margin:1px 0 0}.title>.grow>.row{gap:7px}.meta{margin-top:6px;gap:6px}.mnav{gap:4px}.mnav button{font-size:12px}.meta .icon{display:none}.sim{font-size:11px}.legend{font-size:11px;gap:9px}.legend i{width:8px}.plot{padding:14px 12px 0}.regions{padding:8px 12px}.region{font-size:11px}.choices{grid-template-columns:1fr}.workspace{margin:15px auto}.workspace h1{font-size:28px}.subline{flex-wrap:wrap}.subline .row{flex-wrap:wrap}.C .stats{padding:10px}.C .stat:first-child{padding-left:14px}.head{padding:9px 12px}.mnav .icon{display:none}main{width:92%}.tab{min-height:37px}.panel .foot{font-size:11px}.messages{padding:15px}.actions .pri{padding:8px}.avatar{width:28px;height:28px}}
+@media(max-width:620px){.toolhide{display:none}.toolbar{bottom:9px;gap:0}.toolbar b{min-width:94px}.toolbar .divider{margin:0 3px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+#frame{height:calc(100dvh - 59px);min-height:0;overflow:auto;scrollbar-width:thin;scroll-padding-bottom:16px}
+.toolbar{bottom:8px}.toolbar .toolhide.label{font-size:10px}main{padding-bottom:26px}
+.preview dialog{width:min(366px,94vw)}
+.preview .toolbar .label{display:none}
+@container frame (max-width:620px){
+.title>.grow{flex-basis:100%}.title>.actions{width:100%;display:flex;gap:8px}.title>.actions button{flex:1}
+.title{gap:10px}.title h1{font-size:clamp(19px,5.75cqw,26px)}.title>.grow>.row{gap:6px}.meta{font-size:11.5px}
+.chart text{font-size:13px}.chart{margin:0 auto;width:97%}
+.statrow{font-size:11.5px}.stat{padding:10px 12px}.statval{gap:7px}.statval strong{font-size:21px}
+.stat:last-child small{display:none}.stat:last-child button{min-height:24px;padding:4px 8px}
+.toolbar .ico{width:28px}.sim .icon:last-child{display:none}
+}
+@container frame (max-width:355px){.brand{font-size:16px;gap:4px}.mark{width:22px}.sim{padding:5px}.stat{padding:9px}.legend{gap:8px;font-size:10px}.region{font-size:10px}}
+@media(max-width:620px){.toolbar .toolhide{display:none}.toolbar .ico{width:28px}.toolbar{padding-inline:6px}}
+@media(min-width:1000px) and (max-height:820px){
+main{padding-top:18px}.stats{margin:16px 0;padding:13px 0}.head{min-height:46px;padding-block:7px}.plot{padding-top:10px}.legend{margin-bottom:5px}.region{padding:6px 0}.regions{padding-top:0}.assistant{min-height:540px}
+}
+</style></head>
+<body><svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="i-activity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+</symbol><symbol id="i-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M5 12h14" />
+  <path d="m12 5 7 7-7 7" />
+</symbol><symbol id="i-arrow-right-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="m16 3 4 4-4 4" />
+  <path d="M20 7H4" />
+  <path d="m8 21-4-4 4-4" />
+  <path d="M4 17h16" />
+</symbol><symbol id="i-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="m5 12 7-7 7 7" />
+  <path d="M12 19V5" />
+</symbol><symbol id="i-arrow-up-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M7 7h10v10" />
+  <path d="M7 17 17 7" />
+</symbol><symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M12 8V4H8" />
+  <rect width="16" height="12" x="4" y="8" rx="2" />
+  <path d="M2 14h2" />
+  <path d="M20 14h2" />
+  <path d="M15 13v2" />
+  <path d="M9 13v2" />
+</symbol><symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+  <path d="m3.3 7 8.7 5 8.7-5" />
+  <path d="M12 22V12" />
+</symbol><symbol id="i-chart-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M3 3v16a2 2 0 0 0 2 2h16" />
+  <path d="m19 9-5 5-4-4-3 3" />
+</symbol><symbol id="i-chart-no-axes-column" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <line x1="18" x2="18" y1="20" y2="10" />
+  <line x1="12" x2="12" y1="20" y2="4" />
+  <line x1="6" x2="6" y1="20" y2="14" />
+</symbol><symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M20 6 9 17l-5-5" />
+</symbol><symbol id="i-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="m6 9 6 6 6-6" />
+</symbol><symbol id="i-chevron-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="m15 18-6-6 6-6" />
+</symbol><symbol id="i-chevron-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="m9 18 6-6-6-6" />
+</symbol><symbol id="i-circle-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <circle cx="12" cy="12" r="10" />
+  <path d="m9 12 2 2 4-4" />
+</symbol><symbol id="i-clock-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <circle cx="12" cy="12" r="10" />
+  <polyline points="12 6 12 12 16.5 12" />
+</symbol><symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
+  <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
+</symbol><symbol id="i-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+  <polyline points="7 10 12 15 17 10" />
+  <line x1="12" x2="12" y1="15" y2="3" />
+</symbol><symbol id="i-ellipsis" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <circle cx="12" cy="12" r="1" />
+  <circle cx="19" cy="12" r="1" />
+  <circle cx="5" cy="12" r="1" />
+</symbol><symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0" />
+  <circle cx="12" cy="12" r="3" />
+</symbol><symbol id="i-file-text" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+  <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+  <path d="M10 9H8" />
+  <path d="M16 13H8" />
+  <path d="M16 17H8" />
+</symbol><symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+</symbol><symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z" />
+  <line x1="4" x2="4" y1="22" y2="15" />
+</symbol><symbol id="i-flask-conical" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2" />
+  <path d="M6.453 15h11.094" />
+  <path d="M8.5 2h7" />
+</symbol><symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" />
+</symbol><symbol id="i-git-branch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <line x1="6" x2="6" y1="3" y2="15" />
+  <circle cx="18" cy="6" r="3" />
+  <circle cx="6" cy="18" r="3" />
+  <path d="M18 9a9 9 0 0 1-9 9" />
+</symbol><symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <circle cx="12" cy="12" r="10" />
+  <path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20" />
+  <path d="M2 12h20" />
+</symbol><symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+  <path d="M3 3v5h5" />
+  <path d="M12 7v5l4 2" />
+</symbol><symbol id="i-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" />
+  <path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+</symbol><symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+</symbol><symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M3 12h.01" />
+  <path d="M3 18h.01" />
+  <path d="M3 6h.01" />
+  <path d="M8 12h13" />
+  <path d="M8 18h13" />
+  <path d="M8 6h13" />
+</symbol><symbol id="i-list-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M3 6h18" />
+  <path d="M7 12h10" />
+  <path d="M10 18h4" />
+</symbol><symbol id="i-log-out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+  <polyline points="16 17 21 12 16 7" />
+  <line x1="21" x2="9" y1="12" y2="12" />
+</symbol><symbol id="i-message-square" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+</symbol><symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <rect width="20" height="14" x="2" y="3" rx="2" />
+  <line x1="8" x2="16" y1="21" y2="21" />
+  <line x1="12" x2="12" y1="17" y2="21" />
+</symbol><symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+</symbol><symbol id="i-notebook-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M13.4 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7.4" />
+  <path d="M2 6h4" />
+  <path d="M2 10h4" />
+  <path d="M2 14h4" />
+  <path d="M2 18h4" />
+  <path d="M21.378 5.626a1 1 0 1 0-3.004-3.004l-5.01 5.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z" />
+</symbol><symbol id="i-panels-top-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 9h18" />
+  <path d="M9 21V9" />
+</symbol><symbol id="i-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <rect x="14" y="4" width="4" height="16" rx="1" />
+  <rect x="6" y="4" width="4" height="16" rx="1" />
+</symbol><symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+</symbol><symbol id="i-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <polygon points="6 3 20 12 6 21 6 3" />
+</symbol><symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M5 12h14" />
+  <path d="M12 5v14" />
+</symbol><symbol id="i-refresh-cw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" />
+  <path d="M21 3v5h-5" />
+  <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
+  <path d="M8 16H3v5" />
+</symbol><symbol id="i-scan-line" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M3 7V5a2 2 0 0 1 2-2h2" />
+  <path d="M17 3h2a2 2 0 0 1 2 2v2" />
+  <path d="M21 17v2a2 2 0 0 1-2 2h-2" />
+  <path d="M7 21H5a2 2 0 0 1-2-2v-2" />
+  <path d="M7 12h10" />
+</symbol><symbol id="i-share" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+  <polyline points="16 6 12 2 8 6" />
+  <line x1="12" x2="12" y1="2" y2="15" />
+</symbol><symbol id="i-siren" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M7 18v-6a5 5 0 1 1 10 0v6" />
+  <path d="M5 21a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-1a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2z" />
+  <path d="M21 12h1" />
+  <path d="M18.5 4.5 18 5" />
+  <path d="M2 12h1" />
+  <path d="M12 2v1" />
+  <path d="m4.929 4.929.707.707" />
+  <path d="M12 12v6" />
+</symbol><symbol id="i-skip-forward" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <polygon points="5 4 15 12 5 20 5 4" />
+  <line x1="19" x2="19" y1="5" y2="19" />
+</symbol><symbol id="i-sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <line x1="21" x2="14" y1="4" y2="4" />
+  <line x1="10" x2="3" y1="4" y2="4" />
+  <line x1="21" x2="12" y1="12" y2="12" />
+  <line x1="8" x2="3" y1="12" y2="12" />
+  <line x1="21" x2="16" y1="20" y2="20" />
+  <line x1="12" x2="3" y1="20" y2="20" />
+  <line x1="14" x2="14" y1="2" y2="6" />
+  <line x1="8" x2="8" y1="10" y2="14" />
+  <line x1="16" x2="16" y1="18" y2="22" />
+</symbol><symbol id="i-smartphone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <rect width="14" height="20" x="5" y="2" rx="2" ry="2" />
+  <path d="M12 18h.01" />
+</symbol><symbol id="i-sparkles" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.5A2 2 0 0 0 15.5 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.5 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z" />
+  <path d="M20 3v4" />
+  <path d="M22 5h-4" />
+  <path d="M4 17v2" />
+  <path d="M5 18H3" />
+</symbol><symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <circle cx="12" cy="12" r="4" />
+  <path d="M12 2v2" />
+  <path d="M12 20v2" />
+  <path d="m4.93 4.93 1.41 1.41" />
+  <path d="m17.66 17.66 1.41 1.41" />
+  <path d="M2 12h2" />
+  <path d="M20 12h2" />
+  <path d="m6.34 17.66-1.41 1.41" />
+  <path d="m19.07 4.93-1.41 1.41" />
+</symbol><symbol id="i-table" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M12 3v18" />
+  <rect width="18" height="18" x="3" y="3" rx="2" />
+  <path d="M3 9h18" />
+  <path d="M3 15h18" />
+</symbol><symbol id="i-timer" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <line x1="10" x2="14" y1="2" y2="2" />
+  <line x1="12" x2="15" y1="14" y2="11" />
+  <circle cx="12" cy="14" r="8" />
+</symbol><symbol id="i-triangle-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3" />
+  <path d="M12 9v4" />
+  <path d="M12 17h.01" />
+</symbol><symbol id="i-undo-2" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M9 14 4 9l5-5" />
+  <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />
+</symbol><symbol id="i-user-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <line x1="22" x2="16" y1="11" y2="11" />
+</symbol><symbol id="i-user-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <line x1="19" x2="19" y1="8" y2="14" />
+  <line x1="22" x2="16" y1="11" y2="11" />
+</symbol><symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+  <circle cx="9" cy="7" r="4" />
+  <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+  <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+</symbol><symbol id="i-view" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M21 17v2a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2" />
+  <path d="M21 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v2" />
+  <circle cx="12" cy="12" r="1" />
+  <path d="M18.944 12.33a1 1 0 0 0 0-.66 7.5 7.5 0 0 0-13.888 0 1 1 0 0 0 0 .66 7.5 7.5 0 0 0 13.888 0" />
+</symbol><symbol id="i-wifi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M12 20h.01" />
+  <path d="M2 8.82a15 15 0 0 1 20 0" />
+  <path d="M5 12.859a10 10 0 0 1 14 0" />
+  <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+</symbol><symbol id="i-wifi-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M12 20h.01" />
+  <path d="M8.5 16.429a5 5 0 0 1 7 0" />
+  <path d="M5 12.859a10 10 0 0 1 5.17-2.69" />
+  <path d="M19 12.859a10 10 0 0 0-2.007-1.523" />
+  <path d="M2 8.82a15 15 0 0 1 4.177-2.643" />
+  <path d="M22 8.82a15 15 0 0 0-11.288-3.764" />
+  <path d="m2 2 20 20" />
+</symbol><symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">  <path d="M18 6 6 18" />
+  <path d="m6 6 12 12" />
+</symbol></svg><div id="frame"></div><div class="toolbar" aria-label="Prototype review controls" id="tools"></div><dialog id="modal"></dialog><div id="notice" role="status"></div>
+<script>
+const $=s=>document.querySelector(s), frame=$('#frame'),modal=$('#modal'),params=new URLSearchParams(location.search)
+let variant='ABC'.includes(params.get('variant'))&&params.get('variant')?.length===1?params.get('variant'):'A',phone=params.get('mobile')==='1'
+let room=true,tab='Health',mode='ask',filter='All',guide=false,ai=true,connected=true,viewer=false,participant=false,offered=false,owner='You',away=false,played=false,asked=false,cited=false,summary=false,failed=false,conflict=false,shock=false,ack=0,tt,stage=0,playing=false,remaining=15,resolved=false,notes=[],chat=[],manual='',severity='SEV-2',revision=1
+const labels={A:'Console',B:'Brief',C:'Stream'}
+const icon=n=>n?`<svg class="icon" aria-hidden="true"><use href="#i-${n}"/></svg>`:''
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const btn=(a,t,i='',cl='',tip='')=>`<button type="button" class="${cl}" data-a="${a}" ${tip?'title="'+tip+'" aria-label="'+tip+'"':''}>${icon(i)}${t}</button>`
+const ico=(a,i,t)=>btn(a,'',i,'ico',t),tag=(t,c='')=>`<span class="pill ${c}">${t}</span>`
+const logo=`<svg class="mark" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M2 9 16 1l14 8-7 4-7-4-7 4zm0 7 6-3.5 8 4.5 8-4.5 6 3.5-14 8zM2 23l6-3.5 8 4.5 8-4.5 6 3.5-14 8z"/></svg>`
+const chip=(i,c='accent')=>`<span class="chip" style="--c:var(--${c})">${icon(i)}</span>`
+const head=(t,i,action='')=>`<div class="head"><div class="row">${icon(i)}<h2>${t}</h2></div>${action}</div>`
+const empty=(i,t,p)=>`<div class="empty">${icon(i)}<h3>${t}</h3><p>${p}</p></div>`
+const pair=(n,v)=>`<div class="pair"><span>${n}</span><b>${v}</b></div>`
+const cite=n=>btn('e:'+n,'['+n+']','','cite','Inspect evidence '+n)
+const title=()=>manual||'Checkout service degradation'
+function compute(){
+ let rate=[8,8.4,8.1,1,.2,.2,.2][stage]
+ if(shock)rate=7.6
+ const ready=!manual&&stage>=5&&!shock&&!failed&&!conflict
+ const status=resolved?'Resolved':ready?'Recovery pending':!manual&&stage>=3&&!shock?'Monitoring':'Investigating'
+ return {status,ready,rate:failed?'—':rate.toFixed(1)+'%',color:resolved||ready?'good':failed||rate<=.5?'orange':'red'}
+}
+const now=()=>stage===0?'14:05:00':stage<4?'14:05:'+stage*15:'14:06:'+String((stage-4)*15).padStart(2,'0')
+function events(){
+ let list=manual?[[1,'Room created','Waiting for engineer observations','14:05:00','folder','blue','Room']]:[
+ [1,'Deployment recorded','Checkout API · v2.4.1','14:02:00','git-branch','violet','Change'],
+ [2,'Error threshold breached','Frankfurt · 0.2% → 8.0%','14:03:00','triangle-alert','danger','Metric'],
+ [3,'Incident detected','Checkout API · SEV-2','14:04:51','siren','danger','Room'],
+ [4,'Regions compared','London and Amsterdam stable','14:04:55','globe','blue','Metric'],
+ [5,'Assessment generated','Regional impact identified','14:05:00','sparkles','accent','Agent']]
+ if(!manual)for(let k=1;k<=stage;k++)list.push([5+k,['','Regional check','Deployment correlated','Rollback observed','First healthy check','Recovery check','Final check'][k],'Frankfurt · '+['','8.4%','8.1%','1.0%','0.2%','0.2%','0.2%'][k]+' errors',k<4?'14:05:'+k*15:'14:06:'+String((k-4)*15).padStart(2,'0'),k===3?'undo-2':'activity',k>=4?'ok':'blue',k===3?'Change':'Metric'])
+ if(shock)list.push([12,'Error spike','Frankfurt · 7.6% errors',now(),'triangle-alert','danger','Metric'])
+ if(failed)list.push([13,'Telemetry unavailable','Missing measurement · health unknown',now(),'wifi-off','warn','Metric'])
+ if(conflict)list.push([14,'Earlier errors reported','A report places failures before rollout',now(),'flag','warn','Report'])
+ notes.forEach((v,i)=>list.push([20+i,'Engineer observation',v.text,v.at,'notebook-pen','blue','Report']))
+ if(resolved)list.push([15,'Owner confirmed recovery','Investigation stopped',now(),'circle-check','ok','Room'])
+ return list.reverse()
+}
+const metricID=()=>failed?13:shock?12:stage?stage+5:2
+const badge=()=>`<span class="badge ${compute().ready||resolved?'good':''}"><i class="dot"></i>${compute().status}</span>`
+function info(){
+ let s=compute()
+ if(manual)return notes.length?'Latest engineer report — '+esc(notes.at(-1).text)+cite(19+notes.length):'No evidence yet. Add an observation to begin investigating.'
+ if(failed)return 'Frankfurt telemetry is unavailable. The last successful reading cannot establish current health.'+cite(13)
+ return `Frankfurt checkout errors ${shock?'rose again to':stage>=3?'fell to':'reached'} <b>${s.rate}</b>${cite(metricID())}. London and Amsterdam remain healthy.${cite(4)}${conflict?' An earlier report challenges the deployment hypothesis.'+cite(14):''}`
+}
+const next=()=>resolved?'Share the handover and track the root cause separately.':manual?'Record a timestamped measurement and confirm which users are affected.':failed?'Restore telemetry before assessing recovery.':conflict?'Reconcile the conflicting timestamps with the engineer.':compute().ready?'Review the last two readings and confirm recovery.':stage>=3&&!shock?'Verify two consecutive readings at or below 0.5%.':'Compare the rollout time with the first failed requests.'
+function header(){
+ return `<header><div class="row">${btn('home',logo+'Shiftlog','','brand','Shiftlog workspace')}${room?`<div class="row crumb desktop"><span class="divider"></span>${btn('home','Incidents','','plain')}${icon('chevron-right')}<span class="id">INC-${manual?'1043':'1042'}</span></div>`:''}</div>
+ <div class="row">${room?btn('sim',manual?'Manual':'Simulation'+icon('chevron-down'),manual?'file-text':'flask-conical','sim'):''}
+ ${room?btn('share',`<span class="avatar">YO</span>${participant?'<span class="avatar alt">AL</span>':''}<span class="desktop">${participant?2:1} online</span>`,'','plain narrowHide','Participants'):''}
+ ${ico('theme',document.documentElement.classList.contains('light')?'moon':'sun','Switch theme')}${room?ico('more','ellipsis','More actions'):''}</div></header>`
+}
+function heading(){
+ let s=compute(),id=manual?'1043':'1042'
+ return `<div class="title"><div class="grow"><div class="row wrap"><span class="mono muted sm mobile">INC-${id}</span>${tag(severity,'red')}${badge()}<h1>${esc(title())}</h1></div>
+ <div class="meta">${icon('box')}${manual?'Manual incident':'Checkout API'} · ${manual?'Engineer reports':'Frankfurt, DE'} · ${icon('clock-3')}Started 14:05 UTC</div></div>
+ <div class="actions">${btn('share','Share','users') }${btn('handover','Handover','arrow-right-left','pri')}${btn('leave','Leave room','log-out','plain desktop hideMid')}</div></div>
+ ${!manual?`<div class="stats">${stat('Error rate','activity',s.rate,stage===0?'40× baseline':'',s.color,true)}${stat('Baseline','chart-no-axes-column','0.2%','Before rollout') }${stat('Affected regions','globe',failed?'—':s.ready||resolved?'0 / 3':'1 / 3',failed?'Unknown':s.ready||resolved?'Healthy':'Frankfurt')}${stat('Next check','timer',resolved||stage===6?'—':clock(),resolved?'Resolved':stage===6?'Paused':playing?'Running':'Paused','',false,true)}</div>`:'<br>'}`
+}
+const clock=()=>'00:'+String(remaining).padStart(2,'0')
+function stat(k,i,v,sub,c='',spark=false,timer=false){
+return `<div class="stat"><div class="statrow">${icon(i)}${k}</div><div class="statval"><strong class="${c}" ${timer?'data-time':''}>${v}</strong><small class="${spark?'narrowHide '+c:''}">${sub}</small>${spark&&!failed?`<svg class="spark" viewBox="0 0 86 28"><path d="${stage<3||shock?'M0 25L14 24 20 25 25 22 28 8 32 11 36 4 41 8 49 6 52 11 58 5 63 8 70 3 76 9 85 5':'M1 4L9 6 15 3 21 5 32 4 42 17 48 16 55 23 66 22 86 24'}" stroke="var(--${c==='good'?'ok':'danger'})" fill="none" stroke-width="2"/></svg>`:''}${timer&&!resolved&&stage!==6?btn('play','',playing?'pause':'play','tiny',playing?'Pause simulation':'Play simulation'):''}</div></div>`}
+
+function graph(){
+const s=compute(),end=300+stage*15,x=t=>40+490*t/end,y=v=>174-v*14.5
+let path='',pts=[]
+for(let t=0;t<=300;t+=3){
+ let v=t<180?.2+.08*Math.sin(t):7.94+.34*Math.sin(t*.57)+.45*Math.sin(t*.23)+.2*Math.cos(t*.17)
+ if(t===300)v=8
+ pts.push([t,v])
+}
+for(let j=1;j<=stage;j++)pts.push([300+15*j,[0,8.4,8.1,1,.2,.2,.2][j]])
+if(shock)pts.push([end,7.6])
+path=pts.map(([t,v],i)=>(i?'L':'M')+x(t).toFixed(1)+' '+y(v).toFixed(1)).join(' ')
+let deploy=(t,n,name)=>`<g role="button" aria-label="Inspect ${name}" tabindex="0" data-a="e:${n}"><path stroke="var(--muted)" stroke-dasharray="3 4" d="M${x(t)} 25V174"/><rect x="${Math.min(465,x(t)-40)}" y="2" width="80" height="21" rx="4" fill="var(--sub)" stroke="var(--line)"/><text x="${Math.min(505,x(t))}" y="16" text-anchor="middle" style="fill:var(--mid)">${name}</text></g>`
+return `<div class="plot"><div class="legend">${['Frankfurt','London','Amsterdam'].map((l,i)=>`<span><i style="--c:var(--${['danger','blue','ok'][i]})"></i>${l}</span>`).join('')}</div>
+<svg class="chart" viewBox="0 0 550 205" aria-label="Checkout error rate by region in UTC" role="group">
+<defs><linearGradient id="shade" x2="0%" y2="100%"><stop stop-color="var(--danger)" stop-opacity=".29"/><stop offset="1" stop-color="var(--danger)" stop-opacity=".015"/></linearGradient></defs>
+${[0,2,4,6,8,10].map(v=>`<path stroke="var(--line)" stroke-dasharray="3 3" d="M40 ${y(v)}H530"/><text x="30" y="${y(v)+4}" text-anchor="end">${v}%</text>`).join('')}
+${Array.from({length:6},(_,i)=>`<text x="${x(i*Math.floor(end/5))}" text-anchor="middle" y="196">14:0${Math.floor(i*end/300)}${stage?':'+String(i*(end/5)%60).padStart(2,'0'):''}</text>`).join('')}
+<path d="${path}L530 174H40Z" fill="url(#shade)"/>
+<path d="M40 166.75H530" stroke="var(--warn)" stroke-dasharray="4 5" opacity=".8"/>
+<text x="47" y="157" style="fill:var(--warn)">0.5% threshold</text>
+<path d="M40 171L100 170 150 171 240 170 300 171 355 170 450 171 530 171" stroke="var(--blue)" fill="none" stroke-width="1.8"/>
+<path d="M40 169L103 169 145 170 217 169 306 170 448 169 530 169" stroke="var(--ok)" fill="none" stroke-dasharray="6 4" stroke-width="1.8"/>
+<path d="${path}" fill="none" stroke="var(--danger)" stroke-width="2.6" stroke-linejoin="round"/>
+${deploy(120,1,'v2.4.1') }${stage>=3?deploy(345,8,'Rollback'):''}
+${[[180,8,2],...pts.filter(p=>p[0]>=300).map(([t,v])=>[t,v,t===300?2:5+(t-300)/15])].map(([t,v,id])=>`<g role="button" tabindex="0" aria-label="Read evidence ${id}" data-a="e:${t===end&&shock?12:id}"><circle cx="${x(t)}" cy="${y(v)}" r="10" fill="var(--danger)" opacity=".15"/><circle cx="${x(t)}" cy="${y(v)}" r="4.3" stroke="var(--panel)" stroke-width="2" fill="var(--danger)"/></g>`).join('')}</svg>
+${failed?'<p class="sm orange">Latest check failed · chart ends at last known reading</p>':''}</div>
+<div class="regions"><div class="region labels"><span>Region</span><span>Errors</span><span>Baseline</span><span>Status</span></div>
+${['Frankfurt','London','Amsterdam'].map((n,i)=>`<button class="region" data-a="e:${i?4:metricID()}"><span><i class="dot" style="color:var(--${['danger','blue','ok'][i]})"></i>${n}</span><span class="mono">${i?i===1?'0.2%':'0.3%':s.rate}</span><span class="muted mono">0.2%</span><span class="${i?'good':s.color}">${i?'Healthy':failed?'Unknown':shock||stage<3?'Degraded':stage===3?'Improving':'Healthy'}</span></button>`).join('')}</div>`
+}
+const health=()=>`<section class="panel">${head('Service health','activity',manual?'':btn('table','Error rate · UTC','chart-line','tiny'))}${manual?empty('chart-line','No telemetry connected','This manual room uses engineer reports only.'):graph()}</section>`
+function assessment(){
+ let s=compute()
+ return `<section class="panel assessment">${head('Current assessment','scan-line',tag('R'+revision,'muted'))}<div class="pad"><p>${info()}</p>
+ <div class="hint"><div class="label">${resolved?'Resolved':'Next action'}</div><p>${next()}</p></div>
+ ${!manual?`<div class="row between wrap" style="margin-top:14px"><small>Healthy checks · ${s.ready||resolved?2:stage===4&&!failed&&!shock?1:0}/2</small>${btn('recover',resolved?'Reopen':s.ready&&owner==='You'?'Confirm recovery':'Recovery criteria','circle-check',s.ready&&owner==='You'?'tiny pri':'tiny')}</div>`:''}</div></section>`
+}
+function timeline(){
+ let ev=events().filter(v=>filter==='All'||v[6]===filter)
+ return `<section class="panel feed">${head('Investigation','list-filter',ico('filter','sliders-horizontal','Filter timeline'))}
+ ${filter!=='All'?'<div class="filters">'+btn('filter',filter+' only','filter','tiny')+'</div>':''}
+ <div class="events">${ev.map(([id,n,t,at,i,c])=>`<button class="event" data-a="e:${id}">${chip(i,c)}<span class="grow"><b>${n}</b><span class="txt">${t}</span><time>${at} UTC</time></span><span class="chev">${icon('chevron-right')}</span></button>`).join('')||empty('filter','No matching events','Change the timeline filter.')}</div>
+ <div class="foot row between"><span>${ev.length} events · Newest first</span>${btn('note','Add note','plus','link')}</div></section>`
+}
+const bot=()=>`<div class="bot">${chip('sparkles')}Shiftlog <small class="muted">· ${now().slice(0,5)}</small></div>`
+function assistant(){
+ return `<section class="panel assistant">${head('Incident assistant','bot',ico('outage',ai?'wifi':'wifi-off',ai?'Simulate AI outage':'Restore assistant'))}
+ <div class="messages">${!ai?`<div class="hint"><h3>AI unavailable</h3><p>Observations and scheduled checks still work. You can export the handover.</p>${btn('outage','Retry assistant','refresh-cw','link')}</div>`:
+ `${bot()}<p>${info()}</p>${manual?'':`<span class="label">Hypothesis</span><p>${conflict?'The new report weakens the rollout hypothesis.':'The spike followed deployment v2.4.1. Timing alone doesn’t establish the cause.'}${cite(1)}${cite(conflict?14:2)}</p>`}`}
+ ${chat.map(v=>`<div class="question">${v.q}</div>${bot()}<p>${v.a}</p>`).join('')}</div>
+ ${ai&&!manual?`<div class="suggest">${['Did the rollout cause it?','What about London?','Can we resolve this?'].map((q,i)=>btn('ask:'+i,q+icon('arrow-up-right'))).join('')}</div>`:''}
+ <form class="composer" data-form="compose"><div class="tabs">${btn('askmode','Ask assistant','message-square','tab '+(mode==='ask'?'active':''))}${btn('notemode','Add observation','plus','tab '+(mode==='note'?'active':''))}</div>
+ <div class="compose"><textarea aria-label="Message" maxlength="600" required placeholder="${mode==='note'?'Record a synthetic observation…':'Ask about this incident…'}"></textarea><button type="submit" class="pri" aria-label="Send">${icon('arrow-up')}</button></div>
+ </form></section>`
+}
+function variantA(){return `<div class="grid desktop">${timeline()}<div class="stack">${health()}${assessment()}</div>${assistant()}</div>`}
+function variantB(){return `<div class="grid desktop"><div class="stack">${assessment()}${health()}</div><div class="stack">${assistant()}${timeline()}</div></div>`}
+function variantC(){return `<div class="grid desktop"><div class="stack">${assessment()}${assistant()}</div><div class="stack">${timeline()}${health()}</div></div>`}
+function mobileView(){
+ const screens={Health:()=>variant==='B'?assessment()+health():health()+assessment(),Timeline:timeline,Assistant:assistant}
+ return `<div class="mnav">${Object.keys(screens).map(t=>btn('tab:'+t,t,'','tab '+(tab===t?'active':''))).join('')}</div><div class="mobile"><div class="stack">${screens[tab]()}</div></div>`
+}
+function home(){
+return `<div class="workspace"><span class="label orange">Incident workspace</span><h1>Take over the next shift.</h1><p>Review the evidence, investigate changes and hand over responsibility.</p>
+<div class="choices"><div class="panel">${chip('flask-conical')}<h2>Try a simulation</h2><p>Investigate a regional checkout outage with synthetic telemetry. About 2 minutes.</p>${btn('start','Start simulation','play','pri')}</div>
+<div class="panel">${chip('notebook-pen','blue')}<h2>Create an incident</h2><p>Start a blank room and record your own synthetic observations.</p>${btn('create','Create incident','plus')}</div></div>
+<h2>Recent incident</h2>${btn('resume',esc(title())+badge()+icon('arrow-right'),'activity','recent')}
+<p class="subline">V01 · Review only. Data and scripted responses stay in memory until reload. Starting another room replaces this example.</p></div>`}
+function guideBox(){
+ let done=[true,cited,asked,away,summary],steps=['Start simulation','Inspect a chart point or citation','Ask about the incident','Leave and return','Review handover']
+ let first=done.indexOf(false)
+ return `<div class="banner"><span><strong>Guide · ${done.filter(Boolean).length}/5</strong>　${first<0?'Walkthrough complete':steps[first]}</span><div class="row">${first<0?'':btn(['','e:2','chat','leave','handover'][first],'Continue','arrow-right','tiny')}${ico('guide','x','Hide guide')}</div></div>`
+}
+function render(){
+ let draft=$('textarea')?.value||''
+ let focus=document.activeElement,writing=focus?.tagName==='TEXTAREA',key=focus?.dataset.a
+ document.body.classList.toggle('preview',phone)
+ frame.className=variant
+ let compact=frame.clientWidth<=930
+ frame.innerHTML=header()+`<main>${room?`${guide&&!manual?guideBox():''}${!ai?`<div class="banner"><span>AI unavailable · Manual operations active</span>${btn('outage','Restore','refresh-cw','tiny')}</div>`:''}
+ ${offered?`<div class="banner">Handover offered to Alex ${btn('accept','Review as Alex','arrow-right','tiny')}</div>`:''}
+ ${heading()}${compact?mobileView():({A:variantA,B:variantB,C:variantC})[variant]()}
+ <div class="row between subline"><span class="row"><i class="dot good"></i>Simulated session · ${now()} UTC</span>${btn('leave','Leave room','log-out','link')}</div>`:home()}</main>`
+ let ta=$('textarea');if(ta){ta.value=draft;if(writing)ta.focus({preventScroll:true})}
+ if(key&&!modal.open)Array.from(frame.querySelectorAll('button')).find(b=>b.dataset.a===key)?.focus({preventScroll:true})
+ if(chat.length&&$('.messages'))$('.messages').scrollTop=$('.messages').scrollHeight
+ $('#tools').innerHTML=`<span class="toolhide label" style="color:#56565a;margin-left:6px">V01</span>${ico('prev','chevron-left','Previous layout')}<b>${variant} · ${labels[variant]}</b>${ico('next','chevron-right','Next layout')}<span class="divider"></span>${btn('phone','',phone?'monitor':'smartphone','ico toolhide',phone?'Desktop preview':'Phone preview')}${ico('home','house','Workspace home')}${btn('review','Scenes','panels-top-left','sim')}`
+}
+
+let dialogKey='',docRev=0
+function show(name,content){
+ modal.setAttribute("aria-label",name)
+ modal.innerHTML=head(name,'',ico('close','x','Close dialog'))+'<div class="pad">'+content+'</div>'
+ if(!modal.open)modal.showModal();modal.scrollTop=0
+ modal.scrollTop=0
+}
+function toast(t){clearTimeout(tt);$('#notice').innerHTML='<div class="toast">'+t+'</div>';tt=setTimeout(()=>$('#notice').innerHTML='',2700)}
+const choices=arr=>'<div class="options">'+arr.map(([k,t,i])=>btn(k,t,i)).join('')+'</div>'
+function reset(name=''){
+ manual=name;room=true;tab=variant==='C'?'Timeline':'Health';mode='ask';filter='All';notes=[];chat=[];stage=0;remaining=15;resolved=failed=shock=conflict=offered=participant=away=summary=cited=asked=false;owner='You';ai=true;guide=playing=!manual;ack=0;revision=1
+ if($('textarea'))$('textarea').value=''
+}
+function advance(){
+ if(manual||resolved||stage>=6)return
+ stage++;revision++;remaining=15;if(stage>=6)playing=false
+}
+function ask(raw){
+ asked=true
+ let answer=manual?(notes.length?'I only have the supplied reports. '+info():'I need a timestamped observation before I can assess this room.'):
+ /london|region|amsterdam/i.test(raw)?'London is at 0.2% and Amsterdam at 0.3%. Neither exceeds the 0.5% threshold.'+cite(4):
+ /resolv|recover|next|healthy/i.test(raw)?next()+' '+info():
+ /deploy|cause|rollout/i.test(raw)?'The rollout at 14:02 UTC preceded the spike.'+cite(1)+cite(2)+' '+(conflict?'A conflicting report suggests earlier errors.'+cite(14):'Compare first failures by version before attributing cause.')+' Root cause remains unknown.':
+ 'This prototype can explain regional impact, the rollout and recovery. '+info()
+ chat.push({q:esc(raw),a:answer})
+ render()
+}
+function handoff(){
+ return [title()+' · '+severity,compute().status+' · R'+revision+' · '+now()+' UTC','Owner · '+owner,'','IMPACT',manual?'See engineer observations below.':failed?'Current health unknown.':('Frankfurt '+compute().rate+' errors. London 0.2%, Amsterdam 0.3%.'),'','MITIGATION',stage>=3?'Rollback observed at 14:05:45 UTC.':'No confirmed mitigation.','', 'OPEN QUESTIONS',conflict?'Conflicting timestamps. Investigate event order.':'Root cause unconfirmed.',next(),'','EVIDENCE',...events().slice().reverse().map(e=>e[3]+' ['+e[0]+'] '+e[1]+' · '+e[2]),'','Synthetic V01 prototype'].join('\n')
+}
+const showHand=()=>{
+ summary=true;docRev=revision
+ show('Shift handover',`<div class="row wrap">${badge()}${tag('Revision '+revision,'muted')}<span id="stale" class="orange"></span></div><pre id="report">${handoff()}</pre><div class="actions">${btn('copy','Copy','copy') }${btn('download','Download','download') }${owner==='You'?btn('transfer','Transfer ownership','arrow-right-left','pri'):''}</div>`)
+}
+function jump(){frame.scrollTop=0}
+function act(action){
+ let [a,b]=action.split(':'),s=compute()
+ if(a==='copy'||a==='download'){
+  let txt=$('#report').textContent
+  if(a==='download'){let l=document.createElement('a');l.href=URL.createObjectURL(new Blob([txt],{type:'text/markdown'}));l.download='shiftlog-demo.md';l.click();setTimeout(()=>URL.revokeObjectURL(l.href),500)}
+  else navigator.clipboard.writeText(txt).then(()=>{if($('[data-a="copy"]'))$('[data-a="copy"]').textContent='Copied'}).catch(()=>{let r=document.createRange();r.selectNodeContents($('#report'));getSelection().removeAllRanges();getSelection().addRange(r)})
+  return
+ }
+ if(a==='close'){modal.close();if(guide)render();return}
+ if(a==='e'){
+ let e=events().find(x=>x[0]==b)
+ if(!e)return
+ cited=true
+ return show('Evidence inspector',`<div class="row">${chip(e[4],e[5])}<div><small class="mono">OBS-${String(b).padStart(3,'0')}</small><h2>${e[1]}</h2></div></div><div class="hint">${e[2]}</div><div>${pair('Source',e[6]==='Report'?'Engineer report':e[6]==='Metric'?'Synthetic telemetry':e[6]==='Change'?'Scenario event':'Room history')}${pair('Observed',e[3]+' UTC') }${pair('Recorded',e[3]+' UTC') }${pair('Evidence',e[6])}${pair('Freshness',e[6]==='Metric'?(b==metricID()?'Latest sample':'Historical sample'):'Historical event')}</div>
+ <p>${b==='4'?'London 0.2% · Amsterdam 0.3% · threshold 0.5%':b==='1'?'The rollout predates the spike. Its contribution remains unknown.':b==='2'?'The first alert exceeded the 0.5% threshold. Baseline was 0.2%.':'Review the event in the investigation timeline.'}</p>${btn('timeline:'+b,'Show in timeline','list','pri')}`)
+ }
+ if(a==='share')return show('Share incident',`<p>Preview permissions with a fictional participant. No real invitations are sent.</p><div>${pair('You',owner==='You'?'Owner':'Collaborator')}${participant?pair('Alex',owner==='Alex'?'Owner':viewer?'Viewer':'Collaborator'):''}</div>
+ ${owner==='You'?choices([['invite:read','Add Alex as viewer','eye'],['invite:write','Add Alex as collaborator','user-plus'],...(participant?[['revoke','Revoke Alex’s session','user-minus']]:[]) ]):''}`)
+ if(a==='handover')return showHand()
+ if(a==='transfer'){
+ if(docRev!==revision)return show('Refresh handover','<p>New evidence arrived. Review the current revision before offering ownership.</p>'+btn('handover','Refresh','refresh-cw','pri'))
+ return show('Transfer ownership',`<p>Offer this handover to Alex, the simulated incoming engineer. You remain the owner until Alex accepts.</p><div class="hint">Revision ${docRev} · ${esc(title())}</div>${btn('offer',participant&&!viewer?'Offer to Alex':'Add Alex as collaborator and offer','arrow-right','pri')}`)
+ }
+ if(a==='accept'){
+ if(docRev!==revision)return show('Handover outdated','<p>Review and offer the latest revision.</p>'+btn('handover','Review latest handover','refresh-cw','pri'))
+ return show('Incoming engineer · Alex',`<p>Review the handover. Accepting will make Alex the owner and you a collaborator.</p><pre>${handoff()}</pre><div class="actions">${btn('decline','Decline') }${btn('confirmtransfer','Accept as Alex','check','pri')}</div>`)
+ }
+ if(a==='recover')return show('Recovery review',`${badge()}<p>${info()}</p><div class="hint">Two consecutive samples ≤ 0.5%, at least 15 seconds apart, with no gaps or conflicting evidence.</div>
+ <p>${s.ready?'Two healthy readings verified. The cause remains open.':next()}</p>${owner==='You'&&(resolved||s.ready)?btn('confirmresolve',resolved?'Reopen incident':'Confirm resolution','check','pri'):btn('close','Return to room')}`)
+ if(a==='create')return show('Create an incident',`<form data-form="create" class="options"><label>Incident title<input class="field" placeholder="E.g. Login latency" required maxlength="70"></label><label>Severity<select class="field"><option>SEV-2</option><option>SEV-1</option><option>SEV-3</option><option>SEV-4</option></select></label><p>Use fictional data only. This replaces the current example. Refreshing resets the prototype.</p><button class="pri">Create room</button></form>`)
+ if(a==='filter')return show('Filter investigation',choices(['All','Metric','Change','Report','Agent','Room'].map(t=>['setfilter:'+t,t,t===filter?'check':'list'])))
+ if(a==='table')return show('Regional evidence',events().filter(v=>v[6]==='Metric').map(v=>btn('e:'+v[0],v[3]+' · '+v[1],'activity')).join('')+'<p>Baseline 0.2% · healthy at or below 0.5%. Synthetic values for layout review.</p>')
+ if(a==='more')return show('Room actions',choices([['home','Workspace','house'],['share','Participants','users'],['leave','Leave room','log-out'],['review','Review scenes','panels-top-left'],['outage',ai?'Simulate AI outage':'Restore AI','wifi-off'],['create','New manual incident','plus']]))
+ if(a==='review')return show('Prototype scenes',`<p>V01 · Synthetic data and scripted chat. Compare layouts with the arrows. Scene shortcuts replace the current example.</p>${choices([['home','Workspace entry','house'],['start','Start two-minute simulation','play'],['scene:spike','Active degradation','activity'],['scene:return','While you were away','history'],['scene:ready','Recovery pending','circle-check'],['scene:transfer','Review and transfer','arrow-right-left'],['scene:out','AI unavailable','wifi-off'],['create','Empty manual room','plus'],['theme','Switch theme','sun']])}`)
+ if(a==='sim')return show(manual?'Manual incident':'Simulation controls',manual?'<p>Only entered reports appear here. No telemetry or live AI.</p>'+btn('home','Workspace','house'):
+ `<p>Synthetic clock · ${now()} UTC · Check ${stage} of 6. Keep this page open while away. Background work is simulated in this tab.</p>${choices([...(stage<6&&!resolved?[['play',playing?'Pause':'Play',playing?'pause':'play'],['step','Advance 15 seconds','skip-forward']]:[]),['guide',guide?'Hide guide':'Show guide','list'],['spike','Inject error spike','activity'],['fail',failed?'Restore telemetry':'Fail telemetry','wifi-off'],['contradict',conflict?'Clear conflict':'Introduce conflicting evidence','triangle-alert'],['start','Restart simulation','refresh-cw']])}`)
+ if(modal.open)modal.close()
+ if(a==='prev'||a==='next'||a==='phone'){
+ if(a==='phone')phone=!phone
+ else variant='ABC'[('ABC'.indexOf(variant)+(a==='next'?1:2))%3]
+ tab=variant==='C'?'Timeline':'Health'
+ const u=new URL(location.href);u.searchParams.set('variant',variant);if(phone)u.searchParams.set('mobile','1');else u.searchParams.delete('mobile')
+ try{history.replaceState(null,'',u)}catch{}
+ jump()
+ }
+ if(a==='theme')document.documentElement.classList.toggle('light')
+ if(a==='start'){tick=Date.now();reset();severity='SEV-2';jump()}
+ if(a==='home'||a==='leave'){ack=revision;room=false;jump()}
+ if(a==='resume'){room=true;away=true;jump()}
+ if(a==='scene'){
+ reset();severity='SEV-2';guide=playing=false;stage=b==='return'||b==='ready'||b==='transfer'?6:0;revision+=stage;ai=b!=='out';ack=1;away=b==='return';jump()
+ }
+ if(a==='filter')return
+ if(a==='setfilter')filter=b
+ if(a==='guide')guide=!guide
+ if(a==='play'){tick=Date.now();playing=!playing}
+ if(a==='step')advance()
+ if(['fail','spike','contradict'].includes(a)){resolved=false;revision++;if(a==='fail')failed=!failed;if(a==='contradict')conflict=!conflict;if(a==='spike'){shock=true;failed=false;playing=false}}
+ if(a==='outage'){ai=!ai;mode=ai?'ask':'note'}
+ if(a==='invite'){participant=true;viewer=b==='read';offered=false;toast('Alex joined as '+(viewer?'viewer':'collaborator'))}
+ if(a==='revoke'){participant=offered=false;toast('Alex’s session revoked')}
+ if(a==='offer'){participant=offered=true;viewer=false;jump()}
+ if(a==='decline'){offered=false;toast('Offer declined · You remain owner')}
+ if(a==='confirmtransfer'){
+ if(docRev!==revision)return act('accept')
+ offered=false;owner='Alex';revision++;toast('Alex is now owner · You are a collaborator')}
+ if(a==='confirmresolve'&&owner==='You'&&(s.ready||resolved)){if(resolved){shock=true}resolved=!resolved;playing=false;revision++;toast(resolved?'Resolution recorded':'Incident reopened')}
+ if(a==='tab'){tab=b;jump()}
+ if(a==='ask')return ask(['Did the rollout cause it?','What about London?','Can we resolve this?'][+b])
+ if(['note','notemode','askmode','chat'].includes(a)){
+ mode=a.startsWith('note')?'note':'ask';tab='Assistant'
+ }
+ if(a==='timeline'){filter='All';tab='Timeline'}
+ render()
+ if(a==='timeline')frame.querySelector('.event[data-a="e:'+b+'"]')?.focus()
+ if(['note','notemode','askmode','chat'].includes(a))$('textarea')?.focus()
+ if(a==='scene'&&b==='transfer')showHand()
+ if(a==='resume'||a==='scene'&&b==='return'){
+ let delta=revision-ack
+ show('While you were away',`<div class="row">${badge()}${tag('R'+ack+' → R'+revision,'muted')}</div><h2>${delta?delta+' new update'+(delta===1?'':'s'):'No new updates yet'}</h2><p>${info()}</p><div>${events().slice(0,delta).map(v=>pair(v[3],v[1])).join('')}</div><p>${next()}</p>${btn('ack','Mark as reviewed','check','pri')}`)
+ }
+ if(a==='ack')ack=revision
+}
+document.addEventListener('click',e=>{let b=e.target.closest('[data-a]');if(b)act(b.dataset.a)})
+document.addEventListener('submit',e=>{
+ e.preventDefault();let f=e.target
+ if(f.dataset.form==='create'){let name=f.querySelector('input').value.trim();if(!name)return;reset(name);severity=f.querySelector('select').value;modal.close();jump();render();return}
+ let t=f.querySelector('textarea'),v=t.value.trim();if(!v)return
+ if(mode==='ask'&&!ai)return toast('AI unavailable · Add an observation instead')
+ t.value=''
+ if(mode==='ask')ask(v)
+ else{notes.push({text:esc(v),at:now()});revision++;toast('Observation recorded · R'+revision);render()}
+ $('textarea')?.focus({preventScroll:true})
+})
+document.addEventListener('keydown',e=>{
+ if(e.target.tagName==='TEXTAREA'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();e.target.form.requestSubmit();return}
+ if(e.target.matches('input,textarea,select,[contenteditable]')||e.metaKey||e.ctrlKey||e.altKey)return
+ if(e.target.closest('[role="button"]')&&['Enter',' '].includes(e.key)){e.preventDefault();act(e.target.closest('[data-a]').dataset.a);return}
+ if(!modal.open&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();act(e.key==='ArrowLeft'?'prev':'next')}
+})
+let compact
+new ResizeObserver(()=>{let c=frame.clientWidth<=930;if(c!==compact){compact=c;render()}}).observe(frame)
+let tick=Date.now()
+setInterval(()=>{
+ let t=Date.now(),d=Math.floor((t-tick)/1000);tick+=d*1000
+ if(!playing||!d)return
+ remaining-=d;let changed=false
+ while(remaining<=0&&playing){let offset=remaining;advance();remaining+=offset;changed=true}
+ if(changed){render();if($('#stale'))$('#stale').textContent='New evidence · refresh'}
+ else if($('[data-time]'))$('[data-time]').textContent=clock()
+},250)
+if(params.get('theme')==='light')document.documentElement.classList.add('light')
+if(params.get('view')==='home')room=false
+if(variant==='C')tab='Timeline'
+render()
+</script></body></html>
+<!--
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+-->
