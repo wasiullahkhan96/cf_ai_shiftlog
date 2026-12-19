@@ -4,6 +4,7 @@ set -euo pipefail
 node --check public/app.js
 npm test
 npm run check
+npm run test:v2
 
 export TEST_PORT=8799
 node_modules/.bin/wrangler dev --config demo.jsonc --port "$TEST_PORT" \
