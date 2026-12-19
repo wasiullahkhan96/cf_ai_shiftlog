@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { hour, label, type Room } from './domain'
+import { hour, label, lifetime, type Room } from './domain'
 
 export const keySchema = z.uuid()
 export const measurement = z.strictObject({
@@ -7,27 +7,34 @@ export const measurement = z.strictObject({
   region: label.optional(),
   value: z.number(),
   unit: label,
-  observedAt: z.int().nonnegative()
+  observedAt: z.int().nonnegative(),
+  type: z.enum(['metric', 'baseline']).optional(),
+  validUntil: z.int().positive().optional(),
+  supersedes: keySchema.optional(),
+  reason: label.optional()
+}).refine(row => Boolean(row.supersedes) === Boolean(row.reason))
+  .refine(row => row.type === 'baseline'
+    ? row.validUntil !== undefined && row.validUntil > row.observedAt && row.validUntil - row.observedAt <= lifetime
+    : row.validUntil === undefined)
+
+export const baselineQuery = z.strictObject({
+  service: label, region: label.optional(), at: z.int().nonnegative(),
+  metric: label.optional(), unit: label.optional()
 })
+export type BaselineQuery = z.infer<typeof baselineQuery>
 export type Measurement = z.infer<typeof measurement>
 export type Observation = Measurement & {
   id: string
-  type: 'metric'
+  type: 'metric' | 'baseline'
   service: string
   source: 'owner'
   receivedAt: number
   revision: number
 }
-export type Projection = { count: number, latest: Observation }
+export type Projection = { count: number, latest: Observation | null }
 export type Pending = { batch: string, since: number, through: number }
 export type Wake = { batch: string, roomId: string, attempt: number }
 export const delays = [3, 8, 18]
-
-export function project(previous: Projection | undefined, row: Observation): Projection {
-  // A late submission belongs in history but cannot make an older reading current.
-  const newer = previous && previous.latest.observedAt > row.observedAt
-  return { count: (previous?.count ?? 0) + 1, latest: newer ? previous.latest : row }
-}
 
 export function freshness(observedAt: number, now: number) {
   return now - observedAt < hour / 2 ? 'fresh' : 'stale'

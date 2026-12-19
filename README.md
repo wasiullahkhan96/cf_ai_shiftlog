@@ -74,3 +74,5 @@ After deployment the workflow checks the HTML and reads an empty incident withou
 See [manual rooms](docs/v03.md) for the isolated local API, session limits and regression tests.
 
 See [recording evidence](docs/v04.md) for retry semantics, scheduled checks and interruption tests.
+
+See [corrections and baselines](docs/v05.md) for evidence inspection and historical lookup.
