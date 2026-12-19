@@ -1,14 +1,59 @@
 {
   "name": "cf-ai-shiftlog",
-  "main": "src/index.js",
-  "compatibility_date": "2025-11-01",
-  "assets": { "directory": "./public" },
-  "durable_objects": {
-    "bindings": [{ "name": "ROOMS", "class_name": "Incident" }]
+  "main": "src/v2/index.ts",
+  "compatibility_date": "2026-06-01",
+  "assets": {
+    "directory": "./console"
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Incident"] }],
-  "ratelimits": [
-    { "name": "UPDATES", "namespace_id": "8126", "simple": { "limit": 6, "period": 60 } }
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ROOMS",
+        "class_name": "Incident"
+      },
+      {
+        "name": "MANUAL_ROOMS",
+        "class_name": "ManualRoom"
+      },
+      {
+        "name": "BUDGET",
+        "class_name": "Budget"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "Incident"
+      ]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": [
+        "ManualRoom",
+        "Budget"
+      ]
+    }
   ],
-  "ai": { "binding": "AI", "remote": true }
+  "ratelimits": [
+    {
+      "name": "UPDATES",
+      "namespace_id": "8126",
+      "simple": {
+        "limit": 6,
+        "period": 60
+      }
+    }
+  ],
+  "ai": {
+    "binding": "AI",
+    "remote": true
+  },
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "vars": {
+    "AI_DISABLED": "false"
+  }
 }

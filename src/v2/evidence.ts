@@ -23,11 +23,11 @@ export const baselineQuery = z.strictObject({
 })
 export type BaselineQuery = z.infer<typeof baselineQuery>
 export type Measurement = z.infer<typeof measurement>
-export type Observation = Measurement & {
+export type Observation = Omit<Measurement, 'type'> & {
   id: string
-  type: 'metric' | 'baseline'
+  type: 'metric' | 'baseline' | 'event'
   service: string
-  source: 'owner'
+  source: 'owner' | 'simulator'
   receivedAt: number
   revision: number
 }
