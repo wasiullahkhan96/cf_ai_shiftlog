@@ -1,0 +1,17 @@
+{
+  "name": "cf-ai-shiftlog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --config demo.jsonc --port 8787",
+    "live": "wrangler dev --config wrangler.jsonc --persist-to .wrangler/live --port 8788 --inspector-port 9231",
+    "deploy": "wrangler deploy --config wrangler.jsonc",
+    "test": "node --test test/*.test.js",
+    "check": "wrangler deploy --config wrangler.jsonc --dry-run",
+    "integration": "node --test test/local.js",
+    "test:live": "node --test test/live.js"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}
