@@ -150,6 +150,14 @@ function summary(){
  const previous=metrics().filter(x=>x.metric===f.metric&&x.region===f.region&&x.unit===f.unit&&x.observedAt<f.observedAt).at(-1)
  return (stale(f)?'Last known reading · ':'')+describe(f)+(previous?' (previously '+value(previous)+')':'')+'. '+(stale(f)?'Current impact is unknown.':'')
 }
+// Compare with the last reading of the same series the engineer saw before leaving.
+function awaySummary(){
+ const f=focusRow()
+ if(!f||away==null)return summary()
+ const before=metrics().filter(x=>x.metric===f.metric&&x.region===f.region&&x.unit===f.unit&&x.revision<=away).sort((a,b)=>a.observedAt-b.observedAt).at(-1)
+ if(!before||before.id===f.id)return summary()
+ return (stale(f)?'Last known reading · ':'')+describe(f)+' (was '+value(before)+' when you left)'+'. '+(stale(f)?'Current impact is unknown.':'')
+}
 function nextAction(){
  if(resolved())return 'Share the handover and investigate the cause separately.'
  if(!sim())return stale(focusRow())?'Record a fresh, sanitized measurement before confirming recovery.':'Inspect the latest evidence and verify mitigation before confirming recovery.'
@@ -211,7 +219,7 @@ function render(){
  compact=frame.clientWidth<=930
  const views={Health:()=>health()+assessment(), Timeline:timeline, Assistant:assistant}
  const banner=offline?`<div class="banner" role="alert">Connection interrupted. Showing last saved data. ${btn('refresh','Retry','refresh-cw')}</div>`:''
- const awayBox=away!=null?`<div class="banner"><span><strong>While you were away</strong> · ${all().filter(o=>o.revision>away).length} new records · ${esc(summary())}</span><div class="row">${btn('away','Review changes','history','tiny')}${ico('seen','x','Dismiss return summary')}</div></div>`:''
+ const awayBox=away!=null?`<div class="banner"><span><strong>While you were away</strong> · ${all().filter(o=>o.revision>away).length} new records · ${esc(awaySummary())}</span><div class="row">${btn('away','Review changes','history','tiny')}${ico('seen','x','Dismiss return summary')}</div></div>`:''
  frame.innerHTML=header()+'<main>'+banner+(room?`
  ${awayBox}${heading()}
  ${compact?`<nav class="mnav">${Object.keys(views).map(t=>btn('tab:'+t,t,'','tab '+(t===tab?'active':''))).join('')}</nav><div class="mobile"><div class="stack">${views[tab]()}</div></div>`:
@@ -430,7 +438,7 @@ async function action(key){
    ${state.pending?'<p>Pending since '+stamp(state.pending.since)+(state.pending.delayed?' · Delayed':'')+'</p>':''}
    ${state.checks.slice().reverse().map(c=>pair(stamp(c.checkedAt)+' · R'+c.revision,esc(c.error||c.freshness)+(c.observationId?cite(c.observationId):'')+(c.delayed?' · Delayed':'')+(c.challengedBy?.length?' · Challenged '+c.challengedBy.map(cite).join(''):''))).join('')||'<p>No completed checks yet.</p>'}`)
   case 'table':return show('Error rate · UTC',metrics().reverse().map(o=>pair(stamp(o.observedAt)+' · '+esc(o.region),esc(value(o))+cite(o.id))).join(''))
-  case 'away':return show('While you were away',`<p>R${away} → R${room.revision} · ${esc(room.status)}</p><p>${esc(summary())}</p>
+  case 'away':return show('While you were away',`<p>R${away} → R${room.revision} · ${esc(room.status)}</p><p>${esc(awaySummary())}</p>
    ${btn('seen','Mark as reviewed','check','pri')}<div>${all().filter(o=>o.revision>away).reverse().map(event).join('')}</div>`)
   case 'seen':away=null;remember(room);modal.close();return render()
  }
