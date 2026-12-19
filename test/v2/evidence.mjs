@@ -30,6 +30,8 @@ async function setup(t, fault) {
     const path = response.headers.get('location') + '/observations'
     return {
       submit: (key, body = report, session = cookie) => request(path, body, session, key),
+      inspect: (id, session = cookie) => request(path + '/' + id, undefined, session),
+      baselines: (query, session = cookie) => request(path.replace('/observations', '/baselines/query'), query, session),
       read: async () => (await request(path, undefined, cookie)).json(),
       cookie
     }
@@ -101,6 +103,12 @@ test('restarting immediately after acknowledgement still runs one diagnostic wit
   assert.equal(state.checks[0].observationId, receipt.id)
   assert.equal(state.checks[0].freshness, 'fresh')
   assert.deepEqual(await (await submit(key)).json(), receipt)
+  const corrected = await submit(undefined, { ...report, value: 1, supersedes: receipt.id, reason: 'Misread chart' })
+  assert.equal(corrected.status, 201)
+  const updated = await read()
+  assert.equal(updated.checks[0].observationId, receipt.id)
+  assert.deepEqual(updated.checks[0].challengedBy, [(await corrected.json()).id])
+  assert.equal(updated.checks[0].checkedAt, state.checks[0].checkedAt)
 })
 
 for (const fault of ['write', 'before-commit']) {
@@ -146,4 +154,69 @@ test('fallback executes once despite duplicate delivery and preserves the newest
   assert.equal(state.checks[0].through, 3)
   assert.equal(state.revision, 4)
   assert.equal(state.pending, null)
+})
+
+test('corrections preserve history, resolve conflicts and serialize competing replacements', async t => {
+  const { create } = await setup(t)
+  const room = await create(), other = await create()
+  const original = await (await room.submit()).json()
+  const disagree = await (await room.submit(undefined, { ...report, value: 1 })).json()
+  const inspect = async id => (await room.inspect(id)).json()
+  assert.equal((await room.read()).latest, null)
+  assert.deepEqual((await inspect(original.id)).conflicts, [disagree.id])
+  const correction = { ...report, value: 1, supersedes: original.id, reason: 'Corrected transcription' }
+  assert.equal((await other.submit(undefined, correction)).status, 404)
+  assert.equal((await other.inspect(original.id)).status, 404)
+  assert.equal((await room.inspect(original.id, other.cookie)).status, 404)
+  assert.equal((await room.submit(undefined, { ...correction, reason: 'token=example' })).status, 400)
+  const keys = [crypto.randomUUID(), crypto.randomUUID()]
+  const responses = await Promise.all(keys.map(key => room.submit(key, correction)))
+  assert.deepEqual(responses.map(r => r.status).sort(), [201,409])
+  const winner = responses.findIndex(r => r.ok)
+  const fixed = await responses[winner].json()
+  const replay = await room.submit(keys[winner], correction)
+  assert.equal(replay.status, 200)
+  assert.deepEqual(await replay.json(), fixed)
+  assert.deepEqual((await inspect(original.id)).observation, original)
+  assert.equal((await inspect(original.id)).supersededBy, fixed.id)
+  assert.equal((await inspect(fixed.id)).status, 'current')
+  assert.deepEqual((await inspect(disagree.id)).conflicts, [])
+  assert.equal((await room.read()).latest.id, fixed.id)
+  const next = await room.submit(undefined, { ...correction, supersedes: fixed.id, observedAt: 1 })
+  assert.equal(next.status, 201)
+  assert.equal((await inspect((await next.json()).id)).status, 'stale')
+  assert.equal((await room.read()).latest.id, disagree.id)
+})
+
+test('historical baselines survive 13 newer reports, corrections and restart', async t => {
+  const { create, restart } = await setup(t)
+  const room = await create(), other = await create()
+  const start = report.observedAt - 7200000
+  const baseline = { ...report, type: 'baseline', observedAt: start, validUntil: start + 3600000, value: 0.2 }
+  const query = { service: 'Web', region: report.region, at: start }
+  const lookup = async (q = query) => (await (await room.baselines(q)).json()).baselines
+  assert.equal((await room.submit(undefined, { ...baseline, validUntil: undefined })).status, 400)
+  assert.equal((await room.submit(undefined, { ...baseline, validUntil: start })).status, 400)
+  const response = await room.submit(undefined, baseline)
+  assert.equal(response.status, 201)
+  const original = await response.json()
+  assert.equal((await room.read()).latest, null)
+  for (let i = 0; i < 13; i++) {
+    assert.equal((await room.submit(undefined, { ...report, observedAt: report.observedAt + i })).status, 201)
+  }
+  await restart()
+  assert.deepEqual((await lookup()).map(r => r.id), [original.id])
+  assert.equal((await (await room.inspect(original.id)).json()).status, 'stale')
+  for (const fields of [{ at: start - 1 }, { at: baseline.validUntil }, { region: 'London' }, { service: 'Other' }]) {
+    assert.deepEqual(await lookup({ ...query, ...fields }), [])
+  }
+  assert.equal((await room.baselines(query, other.cookie)).status, 404)
+  assert.deepEqual((await (await other.baselines(query)).json()).baselines, [])
+  const fixed = await room.submit(undefined, { ...baseline, value: 0.3, supersedes: original.id, reason: 'Unit conversion' })
+  assert.equal(fixed.status, 201)
+  assert.deepEqual((await lookup()).map(r => r.id), [(await fixed.json()).id])
+  assert.equal((await room.submit(undefined, baseline)).status, 201)
+  const conflict = await lookup()
+  assert.equal(conflict.length, 2)
+  assert.ok(conflict.every(r => r.status === 'conflicting'))
 })
