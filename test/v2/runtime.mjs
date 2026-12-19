@@ -3,36 +3,12 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { readFileSync } from 'node:fs'
-import { Miniflare } from 'miniflare'
+import { runtime } from './worker.mjs'
 
 const origin = 'https://shiftlog.test'
 const root = '/api/v2/rooms'
 const input = { title: 'Checkout latency', service: 'Checkout', severity: 'SEV-2' }
 const ip = '192.0.2.1'
-function runtime(path, legacy = false) {
-  const name = 'shiftlog-test'
-  const config = JSON.parse(readFileSync(legacy ? 'demo.jsonc' : 'v2.jsonc', 'utf8'))
-  const contents = readFileSync('.wrangler/' + (legacy ? 'v01' : 'v03') + '-build/index.js', 'utf8')
-  const env = { DEMO: { type: 'text', value: 'true' } }
-  const exports = {}
-  for (const binding of config.durable_objects.bindings) {
-    env[binding.name] = { type: 'durable-object', worker: name, exportName: binding.class_name }
-    exports[binding.class_name] = { type: 'durable-object', storage: 'sqlite' }
-  }
-  return new Miniflare({
-    cf: false, resourcePersistencePath: path, enableDevRegistry: false,
-    workers: [{
-      config: {
-        name, env, exports, compatibilityDate: config.compatibility_date,
-        compatibilityFlags: config.compatibility_flags ?? [],
-        manifest: { mainModule: 'index.js', modules: { 'index.js': { type: 'esm', contents } } }
-      },
-      dev: { rootPath: process.cwd(), stripCfConnectingIp: false }
-    }]
-  })
-}
-
 test('manual rooms in workerd', async t => {
   const path = await mkdtemp(join(tmpdir(), 'shiftlog-'))
   let mf = runtime(path, true)

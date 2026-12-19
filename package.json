@@ -11,7 +11,7 @@
     "integration": "node --test test/local.js",
     "test:live": "node --test test/live.js",
     "dev:v2": "wrangler dev --config v2.jsonc --persist-to .wrangler/v03 --port 8793 --inspector-port 9253",
-    "test:v2": "tsc && vitest run test/v2 && wrangler deploy --dry-run --config demo.jsonc --outdir .wrangler/v01-build && wrangler deploy --dry-run --config v2.jsonc --outdir .wrangler/v03-build && node --test test/v2/runtime.mjs"
+    "test:v2": "tsc && vitest run test/v2 && wrangler deploy --dry-run --config demo.jsonc --outdir .wrangler/v01-build && wrangler deploy --dry-run --config v2.jsonc --outdir .wrangler/v03-build && node --test test/v2/runtime.mjs test/v2/evidence.mjs"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261217.1",

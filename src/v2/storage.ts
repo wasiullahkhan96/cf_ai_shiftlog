@@ -1,6 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Agent } from 'agents'
 import { canAccess, hour, lifetime, retryAfter, type Input, type Room } from './domain'
+import { canRun, delays, freshness, Full, project, put,
+  type Measurement, type Observation, type Pending, type Projection, type Wake } from './evidence'
 
 export interface Env {
   MANUAL_ROOMS: DurableObjectNamespace<ManualRoom>
@@ -16,16 +18,18 @@ export class Budget extends DurableObject<Env> {
     sql.exec('CREATE INDEX IF NOT EXISTS by_time ON attempts(at)')
   }
 
-  async reserve(key: string) {
+  async reserve(ip: string, operation: 'create' | 'observe' = 'create') {
     const db = this.ctx.storage
+    const key = operation + ':' + ip
+    const [window, limit] = operation === 'observe' ? [60000, 30] : [hour, 5]
     if (await db.getAlarm() === null) await db.setAlarm(Date.now() + hour)
     return db.transactionSync(() => {
       const now = Date.now()
       const { count, oldest } = db.sql.exec<{ count: number, oldest: number | null }>(
         'SELECT count(*) AS count, min(at) AS oldest FROM attempts WHERE source = ? AND at > ?',
-        key, now - hour
+        key, now - window
       ).one()
-      const wait = retryAfter(count, oldest, now)
+      const wait = retryAfter(count, oldest, now, limit, window)
       if (!wait) db.sql.exec('INSERT INTO attempts VALUES (?, ?)', key, now)
       return wait
     })
@@ -44,8 +48,8 @@ export class Budget extends DurableObject<Env> {
 export class ManualRoom extends Agent<Env> {
   private save(room: Room, operation: string, at: number) {
     const db = this.ctx.storage
-    db.kv.put('snapshot', room)
-    db.kv.put('audit:' + room.revision, {
+    put(db, 'snapshot', room)
+    put(db, 'audit:' + room.revision, {
       actor: 'owner', operation, at, outcome: 'accepted', revision: room.revision, severity: room.severity
     })
     return room
@@ -55,7 +59,7 @@ export class ManualRoom extends Agent<Env> {
     const db = this.ctx.storage
     return db.transactionSync(() => {
       if (db.kv.get('snapshot')) throw new Error('Already initialized')
-      db.kv.put('owner', owner)
+      put(db, 'owner', owner)
       const now = Date.now()
       return this.save({ ...input, id, createdAt: now, expiresAt: now + lifetime,
         status: 'Investigating', revision: 1 }, 'create', now)
@@ -71,5 +75,93 @@ export class ManualRoom extends Agent<Env> {
       if (!severity || room.severity === severity) return room
       return this.save({ ...room, severity, revision: room.revision + 1 }, 'severity', now)
     })
+  }
+  history(credential: string) {
+    const room = this.access(credential)
+    if (!room) return null
+    const kv = this.ctx.storage.kv
+    const projection = kv.get<Projection>('projection')
+    const pending = kv.get<Pending>('pending')
+    const observations = Array.from(kv.list<Observation>({ prefix: 'observation:' }), ([, row]) => row)
+    return {
+      revision: room.revision,
+      observations: observations.sort((a, b) => a.revision - b.revision),
+      latest: projection?.latest ?? null,
+      pending: pending ? { since: pending.since, through: pending.through,
+        delayed: Date.now() - pending.since >= delays[1] * 1000 } : null,
+      checks: Array.from(kv.list<{ revision: number }>({ prefix: 'check:' }), ([, row]) => row)
+        .sort((a, b) => a.revision - b.revision)
+    }
+  }
+
+  async record(credential: string, ip: string, key: string, input: Measurement) {
+    const db = this.ctx.storage
+    // Serialize the short admission path, never an investigation or model call.
+    return this.ctx.blockConcurrencyWhile(async () => {
+      const authorized = this.access(credential)
+      if (!authorized) return { status: 404 }
+      const receipt = db.kv.get<{ payload: string, id: string }>('receipt:' + key)
+      const payload = JSON.stringify(input)
+      if (receipt) {
+        if (receipt.payload !== payload) return { status: 409 }
+        return { status: 200, row: db.kv.get<Observation>('observation:' + receipt.id) }
+      }
+      const projection = db.kv.get<Projection>('projection')
+      if ((projection?.count ?? 0) >= 500) return { status: 507 }
+      const wait = await this.env.BUDGET.getByName('global').reserve(ip, 'observe')
+      if (wait) return { status: 429, wait }
+
+      const prior = db.kv.get<Pending>('pending')
+      const batch = prior?.batch ?? crypto.randomUUID()
+      // Arm first. An orphaned wake sees no matching batch and cannot apply.
+      if (!prior) {
+        for (const [i, seconds] of delays.entries()) {
+          await this.schedule<Wake>(seconds, 'investigate',
+            { batch, roomId: authorized.id, attempt: i + 1 }, { retry: { maxAttempts: 1 } })
+        }
+      }
+      const room = this.access(credential)
+      if (!room) return { status: 404 }
+      try {
+        return db.transactionSync(() => {
+          const revision = room.revision + 1
+          const row: Observation = { ...input, type: 'metric', source: 'owner', service: room.service,
+            id: crypto.randomUUID(), receivedAt: Date.now(), revision }
+          put(db, 'observation:' + row.id, row)
+          put(db, 'receipt:' + key, { payload, id: row.id })
+          put(db, 'snapshot', { ...room, revision })
+          put(db, 'projection', project(projection, row))
+          put(db, 'pending', { batch, since: prior?.since ?? row.receivedAt, through: revision })
+          return { status: 201, row }
+        })
+      } catch (error) {
+        return { status: error instanceof Full ? 507 : 503 }
+      }
+    })
+  }
+
+  investigate(wake: Wake) {
+    const db = this.ctx.storage
+    const room = db.kv.get<Room>('snapshot')
+    const pending = db.kv.get<Pending>('pending')
+    const now = Date.now()
+    if (!room || !pending || !canRun(room, pending, wake, now)) return
+    const latest = db.kv.get<Projection>('projection')!.latest
+    const revision = room.revision + 1
+    const result = { revision, through: pending.through, checkedAt: now, attempt: wake.attempt,
+      delayed: now - pending.since >= delays[1] * 1000,
+      observationId: latest.id, freshness: freshness(latest.observedAt, now) }
+    const finish = (check: object) => db.transactionSync(() => {
+      put(db, 'check:' + wake.batch, check, true)
+      put(db, 'snapshot', { ...room, revision }, true)
+      put(db, 'pending', null, true)
+    })
+    try {
+      finish(result)
+    } catch {
+      // Later deliveries are already durable. Leave the pending batch intact.
+      if (wake.attempt < delays.length) return
+      finish({ revision, through: pending.through, checkedAt: now, error: 'Check failed' })
+    }
   }
 }
