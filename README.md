@@ -1,5 +1,7 @@
 # Shiftlog
 
+[Try the live demo](https://cf-ai-shiftlog.wasiullahkhan96.workers.dev) · [Deployment history](https://github.com/wasiullahkhan96/cf_ai_shiftlog/actions/workflows/shiftlog.yml)
+
 A handoff assistant for the engineer taking over an incident. Report observations in chat, answer a follow-up question, then copy a brief with current impact, a suggested verification and links back to the reports behind the impact statement.
 
 [AI coding prompt history](PROMPTS.md) · [Worker](src/index.js) · [Model contract](src/brief.js)
