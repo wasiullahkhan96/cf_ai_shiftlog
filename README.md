@@ -89,7 +89,7 @@ Open the [live demo](https://cf-ai-shiftlog.wasiullahkhan96.workers.dev) and cho
 ## 4. Architecture
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph Browser
     UI["Console A workspace<br/>static HTML · CSS · JS"]
   end
@@ -129,22 +129,18 @@ flowchart LR
 
 ```mermaid
 stateDiagram-v2
-  direction LR
   [*] --> Investigating: room created
   Investigating --> Monitoring: rollback observed
+  Monitoring --> Investigating: errors rise again
   Monitoring --> RecoveryPending: 2 consecutive fresh readings ≤ 0.5 %
   RecoveryPending --> Monitoring: a reading goes stale (45 s)
   RecoveryPending --> Resolved: owner confirms (If-Match revision)
   Investigating --> Resolved: manual room · fresh owner report + rationale
-  Monitoring --> Investigating: errors rise again
-  Investigating --> Erased: owner deletes or deadline passes
-  Monitoring --> Erased
-  RecoveryPending --> Erased
-  Resolved --> Erased
-  Erased --> [*]
+  Resolved --> [*]
   RecoveryPending: Recovery pending
-  Erased: Erased · access denied at once, data purged, ID never reused
 ```
+
+From any state, the owner can **delete** the room, or its absolute deadline passes. Access is denied immediately, the data is purged and the room ID is never reused.
 
 Simulations live for 24 hours and manual rooms for 7 days, both with absolute deadlines. Opening a room doesn't extend them.
 
@@ -236,17 +232,23 @@ flowchart LR
 The assignment allows AI-assisted coding. I used AI coding agents throughout and treated the work as a small engineering project: interview, specification, tickets, a design gate, test-first implementation and review before merge. The full record is in [PROMPTS.md](PROMPTS.md).
 
 ```mermaid
-flowchart TB
-  A["<b>V1 prototype</b><br/>chat → Llama brief<br/>Durable Object + CI/CD, live"] --> B["<b>Self-review</b><br/>6.5 / 10: the AI only summarised<br/>what the user typed"]
-  B --> C["<b>Design interview</b><br/>8 rounds · 89 decisions<br/>6 interpretations A–F"]
-  C --> D["<b>Specification</b><br/>51 user stories<br/>5 testing boundaries · issue #1"]
-  D --> E["<b>Ticket graph</b><br/>31 issues · 51 dependencies<br/>3 milestones · 2 human gates"]
-  E --> F["<b>Prototype</b><br/>3 layouts: Console · Brief · Stream"]
-  F --> G{"<b>Visual gate</b><br/>Console A approved"}
-  G --> H["<b>Test-first backend</b><br/>rooms #34 · evidence #35 · corrections #36"]
-  H --> I{"<b>Scope cut</b><br/>ship the reviewer journey"}
-  I --> J["<b>Reviewer demo</b> #37<br/>retention · simulation · cited chat · Console A"]
-  J --> K["<b>Live</b>, checked in production"]
+flowchart LR
+  subgraph PLAN["Plan"]
+    direction TB
+    A["<b>V1 prototype</b><br/>chat → Llama brief<br/>Durable Object + CI/CD, live"] --> B["<b>Self-review</b><br/>6.5 / 10: the AI only<br/>summarised what the user typed"]
+    B --> C["<b>Design interview</b><br/>8 rounds · 89 decisions<br/>interpretations A–F"]
+    C --> D["<b>Specification</b><br/>51 user stories · 5 test boundaries<br/>issue #1"]
+    D --> E["<b>Ticket graph</b><br/>31 issues · 51 dependencies<br/>3 milestones · 2 human gates"]
+  end
+  subgraph BUILD["Build"]
+    direction TB
+    F["<b>Prototype</b><br/>3 layouts: Console · Brief · Stream"] --> G(["<b>Visual gate</b><br/>Console A approved"])
+    G --> H["<b>Test-first backend</b><br/>rooms #34 · evidence #35<br/>corrections #36"]
+    H --> I(["<b>Scope cut</b><br/>ship the reviewer journey"])
+    I --> J["<b>Reviewer demo #37</b><br/>retention · simulation<br/>cited chat · Console A"]
+    J --> K["<b>Live</b>, checked in production"]
+  end
+  PLAN --> BUILD
 ```
 
 | Phase | Output | Evidence |
@@ -263,7 +265,7 @@ flowchart TB
 <sub>🟩 merged and verified against its ticket · 🟧 shipped in reduced form in #37 · ⬜ roadmap</sub>
 
 ```mermaid
-flowchart LR
+flowchart TB
   subgraph G0["Design gate"]
     direction TB
     V01["V01 · #3<br/>Prototype 3 layouts"]
@@ -365,6 +367,17 @@ flowchart LR
   class V07,V08,V11,V12,V13,V14,V15,V16,V17,V18,V21,V22,V24,V27 reduced
   class V09,V10,V19,V20,V23,V25,V26,V28,V29,V30,V31 roadmap
 ```
+
+<details>
+<summary>Ticket status as a list</summary>
+
+| Status | Tickets |
+|---|---|
+| 🟩 Merged and verified | [V01 #3](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/3) Prototype the complete reviewer journey · [V02 #4](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/4) Approve the visual prototype · [V03 #5](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/5) Create and resume an isolated manual room · [V04 #6](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/6) Record evidence once and recover interrupted work · [V05 #7](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/7) Correct a report and retrieve the original baseline · [V06 #8](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/8) Expire or delete a room safely |
+| 🟧 Shipped in reduced form (#37) | [V07 #9](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/9) Investigate a simulated outage with all clients disconnected · [V08 #10](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/10) Track recovery and reopen without reusing stale work · [V11 #13](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/13) Bound inference across competing rooms · [V12 #14](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/14) Ask an evidence-backed question under a strict tool budget · [V13 #15](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/15) Keep assessments useful during failure and rapid updates · [V14 #16](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/16) Open the approved workspace and submit an observation · [V15 #17](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/17) Operate a manual room through expiry · [V16 #18](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/18) Launch and explore the regional outage · [V17 #19](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/19) Inspect, correct and challenge cited answers · [V18 #20](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/20) Confirm recovery and reopen from the workspace · [V21 #23](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/23) Review changes since leaving the room · [V22 #24](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/24) Export a revision-bound handover · [V24 #26](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/26) Guide the reviewer through a changeable simulation · [V27 #29](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/29) Exercise a trusted preview and restore V1 |
+| ⬜ Roadmap | [V09 #11](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/11) Prove the simulator reacts to disturbances · [V10 #12](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/12) Follow up on manual reports without inventing telemetry · [V19 #21](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/21) Invite a viewer or collaborator and revoke access · [V20 #22](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/22) Synchronize two authorized browsers and recover gaps · [V23 #25](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/25) Transfer ownership with explicit acceptance · [V25 #27](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/27) Evaluate grounded answers and prohibited actions · [V26 #28](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/28) Trace a failed investigation without leaking room data · [V28 #30](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/30) Verify security and resilience across the integrated product · [V29 #31](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/31) Time the two reviewer journeys in preview · [V30 #32](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/32) Prepare the release evidence and candidate decision · [V31 #33](https://github.com/wasiullahkhan96/cf_ai_shiftlog/issues/33) Release the approved revision and verify production |
+
+</details>
 
 **The scope cut.** After the backend milestone, 25 tickets were left, many of them collaboration and release ceremony. For an optional assignment I chose to ship the one journey that shows the core engineering (durable state, autonomy without clients, grounded AI, human-controlled recovery) and to leave the rest documented as a roadmap rather than half-built. The design work isn't wasted: every remaining ticket has acceptance criteria and dependencies ready to pick up.
 
