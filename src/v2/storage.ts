@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers'
 import { Agent } from 'agents'
 import { canAccess, hour, lifetime, retryAfter, type Input, type Room } from './domain'
-import { canRun, delays, freshness, Full, project, put,
+import { historyOf } from './history'
+import { canRun, delays, freshness, Full, put, type BaselineQuery,
   type Measurement, type Observation, type Pending, type Projection, type Wake } from './evidence'
 
 export interface Env {
@@ -76,21 +77,42 @@ export class ManualRoom extends Agent<Env> {
       return this.save({ ...room, severity, revision: room.revision + 1 }, 'severity', now)
     })
   }
-  history(credential: string) {
+
+  private rows() {
+    return Array.from(this.ctx.storage.kv.list<Observation>({ prefix: 'observation:' }), ([, row]) => row)
+      .sort((a, b) => a.revision - b.revision)
+  }
+
+  baselines(credential: string, query: BaselineQuery) {
+    const room = this.access(credential)
+    if (!room) return null
+    return { revision: room.revision, at: query.at, baselines: historyOf(this.rows()).lookup(query) }
+  }
+
+  history(credential: string, id?: string) {
     const room = this.access(credential)
     if (!room) return null
     const kv = this.ctx.storage.kv
-    const projection = kv.get<Projection>('projection')
     const pending = kv.get<Pending>('pending')
-    const observations = Array.from(kv.list<Observation>({ prefix: 'observation:' }), ([, row]) => row)
+    const observations = this.rows()
+    const history = historyOf(observations)
+    const now = Date.now()
+    const checks = Array.from(kv.list<{ revision: number, observationId?: string | null }>({ prefix: 'check:' }),
+      ([, row]) => ({ ...row, challengedBy: history.challengedBy(row.observationId) }))
+      .sort((a, b) => a.revision - b.revision)
+    if (id) {
+      const observation = observations.find(row => row.id === id)
+      if (!observation) return null
+      return { revision: room.revision, observation, ...history.describe(observation, now),
+        ageMs: now - observation.observedAt, checks: checks.filter(check => check.observationId === id) }
+    }
     return {
       revision: room.revision,
-      observations: observations.sort((a, b) => a.revision - b.revision),
-      latest: projection?.latest ?? null,
+      observations,
+      latest: history.projection().latest,
       pending: pending ? { since: pending.since, through: pending.through,
         delayed: Date.now() - pending.since >= delays[1] * 1000 } : null,
-      checks: Array.from(kv.list<{ revision: number }>({ prefix: 'check:' }), ([, row]) => row)
-        .sort((a, b) => a.revision - b.revision)
+      checks
     }
   }
 
@@ -106,8 +128,14 @@ export class ManualRoom extends Agent<Env> {
         if (receipt.payload !== payload) return { status: 409 }
         return { status: 200, row: db.kv.get<Observation>('observation:' + receipt.id) }
       }
-      const projection = db.kv.get<Projection>('projection')
-      if ((projection?.count ?? 0) >= 500) return { status: 507 }
+      const rows = this.rows()
+      const type = input.type ?? 'metric'
+      if (input.supersedes) {
+        const target = rows.find(row => row.id === input.supersedes)
+        if (!target) return { status: 404 }
+        if (target.type !== type || rows.some(row => row.supersedes === target.id)) return { status: 409 }
+      }
+      if (rows.length >= 500) return { status: 507 }
       const wait = await this.env.BUDGET.getByName('global').reserve(ip, 'observe')
       if (wait) return { status: 429, wait }
 
@@ -125,12 +153,12 @@ export class ManualRoom extends Agent<Env> {
       try {
         return db.transactionSync(() => {
           const revision = room.revision + 1
-          const row: Observation = { ...input, type: 'metric', source: 'owner', service: room.service,
+          const row: Observation = { ...input, type, source: 'owner', service: room.service,
             id: crypto.randomUUID(), receivedAt: Date.now(), revision }
           put(db, 'observation:' + row.id, row)
           put(db, 'receipt:' + key, { payload, id: row.id })
           put(db, 'snapshot', { ...room, revision })
-          put(db, 'projection', project(projection, row))
+          put(db, 'projection', historyOf([...rows, row]).projection())
           put(db, 'pending', { batch, since: prior?.since ?? row.receivedAt, through: revision })
           return { status: 201, row }
         })
@@ -150,7 +178,8 @@ export class ManualRoom extends Agent<Env> {
     const revision = room.revision + 1
     const result = { revision, through: pending.through, checkedAt: now, attempt: wake.attempt,
       delayed: now - pending.since >= delays[1] * 1000,
-      observationId: latest.id, freshness: freshness(latest.observedAt, now) }
+      observationId: latest?.id ?? null,
+      freshness: latest ? freshness(latest.observedAt, now) : 'unknown' }
     const finish = (check: object) => db.transactionSync(() => {
       put(db, 'check:' + wake.batch, check, true)
       put(db, 'snapshot', { ...room, revision }, true)
