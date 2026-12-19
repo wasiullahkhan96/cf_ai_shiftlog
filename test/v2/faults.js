@@ -1,11 +1,36 @@
 // Miniflare-only module. The harness supplies a constant fault for this isolate.
-import { ManualRoom as Room } from './index.js'
-export { default, Incident, Budget } from './index.js'
+import worker, { ManualRoom as Room } from './index.js'
+export { Incident, Budget } from './index.js'
+
+export default {
+  async fetch(request, env) {
+    const [, scope, id, action] = new URL(request.url).pathname.split('/')
+    if (scope !== 'test') return worker.fetch(request, env)
+    const agent = env.MANUAL_ROOMS.getByName(id)
+    return Response.json(await agent.probe(action, await request.json().catch(() => null)))
+  }
+}
 
 export class ManualRoom extends Room {
+  deadline(input, now) {
+    return fault === 'fast-expiry' ? now + 2000 : super.deadline(input, now)
+  }
+
+  async probe(action, wake) {
+    if (action === 'redeliver') {
+      await this.expire(0)
+      await this.expire(0)
+      if (wake) this.investigate(wake)
+    }
+    const jobs = await this.listSchedules()
+    return { records: Array.from(this.ctx.storage.kv.list(), ([k]) => k).filter(k => k !== 'cf_agents:schema_versions'), schedules: jobs.length,
+      wake: jobs.find(job => job.callback === 'investigate')?.payload ?? null }
+  }
+
   async schedule(...args) {
+    if (fault === 'fast-expiry' && args[1] === 'expire') args[0] = 6
     const scheduled = await super.schedule(...args)
-    if (fault === 'before-commit') {
+    if (fault === 'before-commit' && args[1] === 'investigate') {
       await this.ctx.storage.sync()
       this.ctx.abort('Interrupted after scheduling')
     }
