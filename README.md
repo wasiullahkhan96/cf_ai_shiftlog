@@ -68,3 +68,7 @@ The integration suite races two writes, tests isolation between keys and checks 
 4. Set the repository Actions variable `DEPLOY_ENABLED` to `true`. Run Shiftlog manually on main for the first release. Subsequent merges deploy automatically.
 
 After deployment the workflow checks the HTML and reads an empty incident without invoking AI. A failed post-deploy check flags the release but leaves it live. Revert the offending commit on main to redeploy through the same checks. Review storage migrations separately because a code revert cannot restore deleted records. Set DEPLOY_ENABLED to false to pause future releases.
+
+## V2 backend development
+
+See [manual rooms](docs/v03.md) for the isolated local API, session limits and regression tests.
